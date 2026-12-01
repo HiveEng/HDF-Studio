@@ -145,6 +145,8 @@ main.no-sidebar #sidebar { border-right: 0; }
 /* The Organize pages grid already shows every page: give it the sidebar's room too. */
 body.organizing main { grid-template-columns: 48px 0 1fr; }
 body.organizing #sidebar { border-right: 0; }
+/* Page and zoom controls belong to the page view; the grid has its own Size slider. */
+body.organizing #viewbar { visibility: hidden; }
 body.nodoc main { grid-template-columns: 0 0 1fr; }
 body.nodoc #rail, body.nodoc #sidebar { visibility: hidden; border: 0; }
 #rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--panel); border-right: 1px solid var(--border); }
@@ -266,7 +268,7 @@ main.no-sidebar #rail button.active::before { display: none; }
 .org-tools .icon-btn { color: var(--muted); }
 .org-tools .icon-btn:hover { color: var(--text); }
 .org-size { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.org-size input { width: 110px; padding: 0; border: 0; background: none; }
+.org-size input { width: 110px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
 .org-grid { flex: 1; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 16px; padding: 20px 24px 80px; outline: none; }
 .org-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 10px; border: 2px solid transparent; cursor: grab; user-select: none; }
 .org-card:hover { background: var(--hover); }
