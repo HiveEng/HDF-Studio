@@ -10,7 +10,7 @@ import {
   FileSpreadsheet, Eraser, SquareDashed, ScanSearch, Shredder, Lock, LockOpen, File, FileDown, Workflow, ListChecks,
   MoveHorizontal, Maximize, PanelLeft, Search, ScanText, GitCompare, FolderSync, ClipboardCheck, Archive, Languages, Users, Printer, FormInput, WandSparkles, Sparkles, CloudDownload, CloudUpload, Accessibility, Images,
   Cloud, MessageSquareQuote, Spline, Pentagon, Ruler, RulerDimensionLine, DraftingCompass, Hash, Scaling, Crosshair, Waypoints, LandPlot, Settings, Split, Link, BookmarkPlus, Paperclip, Layers2,
-  Toolbox, SpellCheck, Magnet, ListOrdered, CalendarDays, LayoutDashboard,
+  Toolbox, SpellCheck, Magnet, ListOrdered, CalendarDays, LayoutDashboard, Tag,
 } from "lucide";
 
 export function icon(node: IconNode, size = 18): SVGElement {
@@ -162,6 +162,8 @@ export const TASKS: Task[] = [
         { cmd: "rotateLeft", label: "Rotate left", icon: RotateCcw },
         { cmd: "rotateRight", label: "Rotate right", icon: RotateCw },
         { cmd: "reversePages", label: "Reverse order", icon: ArrowUpDown },
+        { cmd: "replacePages", label: "Replace", icon: Replace, hint: "Replace the selected pages with pages from another file" },
+        { cmd: "pageLabels", label: "Page labels", icon: Tag, hint: "Number pages i, ii, iii or A-1, A-2… (shown in Organize pages)" },
         { cmd: "selectAll", label: "Select all", icon: LayoutGrid },
       ] },
       { label: "Combine & split", items: [

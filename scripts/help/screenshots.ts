@@ -423,6 +423,28 @@ const SHOTS: Record<string, (p: Page) => Promise<void>> = {
     await p.waitForTimeout(200);
     await save(p, "organize-pages.png");
   },
+  async organizeextras(p) {
+    // Two documents side by side, page labels, a split marker and the "+" menu between pages.
+    await open(p, drawing, "A-101 Floor Plan.pdf");
+    await open(p, makeSamplePacket(), "Submittal 23 05 00.pdf");
+    await run(p, "pageLabels");
+    await fill(p, { pages: "1-2", style: "r" });
+    await submit(p);
+    await run(p, "pageLabels");
+    await fill(p, { pages: "3-6", style: "D", prefix: "M-" });
+    await submit(p);
+    await run(p, "organizePages");
+    await p.locator('.org-tools button[title^="Show another"]').click();
+    await p.locator(".ctx-menu button").filter({ hasText: "A-101" }).click();
+    await p.locator('.org-main .org-card[data-page="2"]').hover();
+    await p.locator('.org-main .org-card[data-page="2"] .org-plus.before').click();
+    await p.locator(".ctx-menu button").filter({ hasText: "Split here" }).click();
+    await p.waitForTimeout(1500);
+    await p.locator('.org-main .org-card[data-page="4"]').hover();
+    await p.locator('.org-main .org-card[data-page="4"] .org-plus.before').click();
+    await p.waitForTimeout(400);
+    await save(p, "organize-extras.png");
+  },
   async help(p) {
     await open(p);
     await p.keyboard.press("F1");

@@ -256,7 +256,14 @@ export class Engine {
   rearrange(id: number, order: number[]): DocInfo {
     return this.op(id, "Reorder pages", () => {
       if (!order.length) throw new Error("A document needs at least one page");
-      this.pdf(id).rearrangePages(order);
+      const labels = this.labelEntries(id);
+      const doc = this.pdf(id);
+      doc.rearrangePages(order);
+      // Rearranging drops the page labels; keep the numbering scheme by position (like Acrobat).
+      if (labels.length) {
+        doc.getTrailer().get("Root").delete("PageLabels");
+        for (const e of labels) if (e.index < order.length) doc.setPageLabels(e.index, e.style, e.prefix, e.start);
+      }
       return this.info(id);
     });
   }
@@ -324,11 +331,84 @@ export class Engine {
       const dst = this.pdf(id);
       const src = this.pdf(srcId);
       const list = pages ?? [...Array(src.countPages()).keys()];
+      const labels = this.labelEntries(id);
       const map = dst.newGraftMap();
-      let pos = at < 0 ? dst.countPages() : at;
+      const start = at < 0 ? dst.countPages() : at;
+      let pos = start;
       for (const p of list) map.graftPage(pos++, src, p);
+      // Grafting adds page-label entries of its own (restarting the numbering at the new pages).
+      // Put the labels back as they were, shifted past the inserted pages.
+      const root = dst.getTrailer().get("Root");
+      if (root.get("PageLabels").isDictionary() || labels.length) {
+        root.delete("PageLabels");
+        for (const e of labels) dst.setPageLabels(e.index >= start && e.index > 0 ? e.index + list.length : e.index, e.style, e.prefix, e.start);
+      }
       return this.info(id);
     });
+  }
+
+  /** Replace `pages` (sorted) with pages copied from another open document, as one undo step. */
+  replacePages(id: number, pages: number[], srcId: number, srcPages?: number[]): DocInfo {
+    return this.op(id, "Replace pages", () => {
+      const sorted = [...pages].sort((a, b) => a - b);
+      const list = srcPages ?? [...Array(this.get(srcId).countPages()).keys()];
+      this.insertFrom(id, sorted[0], srcId, list);
+      return this.deletePages(id, sorted.map((p) => p + list.length));
+    });
+  }
+
+  /** Page labels ("i", "A-1"…) when the document defines any, else an empty list (plain numbers). */
+  pageLabels(id: number): string[] {
+    if (!this.labelEntries(id).length) return [];
+    const doc = this.get(id);
+    return Array.from({ length: doc.countPages() }, (_, i) => {
+      const p = doc.loadPage(i);
+      const l = p.getLabel();
+      p.destroy();
+      return l;
+    });
+  }
+
+  /**
+   * Label pages from..to (0-based, inclusive): style D (1, 2, 3), r / R (roman), a / A (letters) or ""
+   * (prefix only), with a prefix and a starting number. Pages before and after keep their labels.
+   * `style: null` removes every label from the document.
+   */
+  setPageLabels(id: number, from: number, to: number, style: string | null, prefix = "", start = 1): DocInfo {
+    return this.op(id, "Page labels", () => {
+      const doc = this.pdf(id);
+      const n = doc.countPages();
+      const old = this.labelEntries(id);
+      let next = style === null ? [] : [...old];
+      if (style !== null) {
+        const governing = (i: number) => [...next].reverse().find((e) => e.index <= i);
+        if (to + 1 < n && !next.some((e) => e.index === to + 1)) {
+          const g = governing(to + 1);
+          next.push(g ? { ...g, index: to + 1, start: g.start + (to + 1 - g.index) } : { index: to + 1, style: "D", prefix: "", start: to + 2 });
+        }
+        if (from > 0 && !governing(from - 1)) next.push({ index: 0, style: "D", prefix: "", start: 1 });
+        next = next.filter((e) => e.index < from || e.index > to);
+        next.push({ index: from, style, prefix, start: Math.max(1, Math.round(start)) });
+        next.sort((a, b) => a.index - b.index);
+      }
+      if (old.length) doc.getTrailer().get("Root").delete("PageLabels");
+      for (const e of next) doc.setPageLabels(e.index, e.style, e.prefix, e.start);
+      return this.info(id);
+    });
+  }
+
+  private labelEntries(id: number): { index: number; style: string; prefix: string; start: number }[] {
+    const doc = this.get(id).asPDF();
+    if (!doc) return [];
+    const nums = doc.getTrailer().get("Root", "PageLabels", "Nums");
+    if (!nums.isArray()) return [];
+    const out: { index: number; style: string; prefix: string; start: number }[] = [];
+    for (let i = 0; i + 1 < nums.length; i += 2) {
+      const d = nums.get(i + 1).resolve();
+      const S = d.get("S"), P = d.get("P"), St = d.get("St");
+      out.push({ index: nums.get(i).asNumber(), style: S.isName() ? S.asName() : "", prefix: P.isString() ? P.asString() : "", start: St.isNumber() ? St.asNumber() : 1 });
+    }
+    return out.sort((a, b) => a.index - b.index);
   }
 
   /** Build a new PDF from page selections across open documents. Adds a bookmark per part. */

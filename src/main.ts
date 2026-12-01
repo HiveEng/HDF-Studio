@@ -619,8 +619,10 @@ document.querySelectorAll<HTMLElement>("#rail button").forEach(
 // ---------- Organize pages ----------
 /** Run a document-changing operation with undo support, then refresh the view. */
 async function mutate(label: string, op: (t: Tab) => Promise<DocInfo>) {
-  if (!active) return;
-  const t = active;
+  if (active) await mutateTab(active, label, op);
+}
+/** Same for any open document; one that isn't in the page view refreshes in Organize pages. Resolves true on success. */
+async function mutateTab(t: Tab, label: string, op: (t: Tab) => Promise<DocInfo>): Promise<boolean> {
   try {
     const info = await op(t);
     t.info = info;
@@ -630,9 +632,12 @@ async function mutate(label: string, op: (t: Tab) => Promise<DocInfo>) {
     t.selected = new Set([...t.selected].filter((p) => p < info.pageCount));
     t.page = Math.min(t.page, info.pageCount - 1);
     if (t === active) buildView();
-    status(`${label}. Ctrl+Z to undo.`);
+    else (renderTabs(), organizeUI?.refresh());
+    status(t === active ? `${label}. Ctrl+Z to undo.` : `${label} in ${t.name}. Switch to its tab to undo.`);
+    return true;
   } catch (e) {
     status(`${label} failed: ${(e as Error).message}`);
+    return false;
   }
 }
 async function undoRedo(dir: "undo" | "redo") {
@@ -735,7 +740,10 @@ thumbsEl.addEventListener("keydown", (e) => {
 
 /** Insert whole files at page index `at` (PDFs as they are; images, XPS, HTML… converted first). Returns pages added. */
 async function insertFiles(files: OpenedFile[], at: number): Promise<number> {
-  if (!active || !files.length) return 0;
+  return active ? insertFilesInto(active, files, at) : 0;
+}
+async function insertFilesInto(target: Tab, files: OpenedFile[], at: number): Promise<number> {
+  if (!files.length) return 0;
   const { canOpen, needsOffice } = await import("./engine/convert");
   const skipped = files.filter((f) => !canOpen(f.name));
   files = files.filter((f) => canOpen(f.name));
@@ -744,7 +752,7 @@ async function insertFiles(files: OpenedFile[], at: number): Promise<number> {
     return 0;
   }
   let added = 0;
-  await mutate(`Inserted ${files.map((f) => f.name).join(", ")}`, async (t) => {
+  await mutateTab(target, `Inserted ${files.map((f) => f.name).join(", ")}`, async (t) => {
     let info = t.info;
     let pos = at;
     for (const f of files) {
@@ -1384,6 +1392,57 @@ async function insertPagesFlow() {
     t.page = at;
     status(`Inserted ${added} page${added === 1 ? "" : "s"} as pages ${at + 1}-${at + added}. Ctrl+Z to undo.`);
     buildView();
+  }
+}
+
+/** Replace the selected pages (or the current page) with pages from another file, as one undo step. */
+async function replacePagesFlow() {
+  if (!active) return;
+  const t = active;
+  const pages = targetPages();
+  const [f] = await pickFiles(false);
+  if (!f) return;
+  const src = await engine.open(f.data, f.name);
+  try {
+    if (src.needsPassword) return status(`${f.name} is password protected; open it first`);
+    const n = Math.min(pages.length, src.pageCount);
+    const r = await ask(`Replace ${pages.length === 1 ? `page ${pages[0] + 1}` : `pages ${formatRanges(pages)}`}`, [
+      { name: "with", label: `With pages from ${f.name} (${src.pageCount} pages)`, value: n > 1 ? `1-${n}` : "1", placeholder: "e.g. 1-3", hint: "Any number of pages: they go where the replaced pages were." },
+    ], "Replace");
+    if (!r) return;
+    const from = parseRanges(r.with, src.pageCount);
+    const ok = await mutateTab(t, `Replaced ${pages.length} page${pages.length === 1 ? "" : "s"} with ${from.length} from ${f.name}`, (tab) => engine.replacePages(tab.info.id, pages, src.id, from));
+    if (ok && active === t) {
+      t.selected = new Set(from.map((_, k) => pages[0] + k));
+      buildView();
+    }
+  } catch (e) {
+    status(`Replace failed: ${(e as Error).message}`);
+  } finally {
+    await engine.close(src.id);
+  }
+}
+
+/** Page labels for the selected pages: 1, 2, 3 / i, ii / A, B with an optional prefix such as "A-". */
+async function pageLabelsFlow() {
+  if (!active) return;
+  const t = active;
+  const sel = targetPages();
+  const labels = await engine.pageLabels(t.info.id);
+  const r = await ask("Page labels", [
+    { name: "pages", label: `Pages (1-${t.info.pageCount})`, value: sel.length > 1 ? `${sel[0] + 1}-${sel[sel.length - 1] + 1}` : `${sel[0] + 1}-${t.info.pageCount}`, hint: "A continuous range. Pages after it keep their own labels." },
+    { name: "style", label: "Style", type: "select", value: "D", options: [["D", "1, 2, 3"], ["r", "i, ii, iii"], ["R", "I, II, III"], ["a", "a, b, c"], ["A", "A, B, C"], ["", "None (prefix only)"], ["clear", "Remove all labels (plain page numbers)"]] },
+    { name: "prefix", label: "Prefix", value: "", placeholder: "e.g. A- or Appendix " },
+    { name: "start", label: "Start at", type: "number", value: "1" },
+  ], "Apply");
+  if (!r) return;
+  try {
+    const range = parseRanges(r.pages, t.info.pageCount);
+    const [from, to] = [Math.min(...range), Math.max(...range)];
+    if (r.style === "clear" && !labels.length) return status("This document has no page labels");
+    await mutateTab(t, r.style === "clear" ? "Removed page labels" : `Labelled pages ${from + 1}-${to + 1}`, (tab) => engine.setPageLabels(tab.info.id, from, to, r.style === "clear" ? null : r.style, r.prefix, Math.max(1, parseInt(r.start, 10) || 1)));
+  } catch (e) {
+    status(`Page labels: ${(e as Error).message}`);
   }
 }
 
@@ -2250,6 +2309,8 @@ const commands: Command[] = [
   { id: "cloudWeb", title: "Show this file in OneDrive/SharePoint (browser)", run: () => active?.cloud?.webUrl ? openExternal(active.cloud.webUrl) : status("This file isn't from OneDrive or SharePoint") },
   { id: "saveAsImages", title: "Save pages as images (PNG, TIFF, JPEG, BMP) for AutoCAD…", run: () => void saveAsImages() },
   { id: "organizePages", title: "Organize pages: full-window page grid; drag to reorder, drop files from Explorer between pages", keys: "Ctrl+Shift+P", run: () => organizeUI?.toggle() },
+  { id: "replacePages", title: "Replace selected pages with pages from another file…", run: () => void replacePagesFlow() },
+  { id: "pageLabels", title: "Page labels: number pages i, ii, iii or A-1, A-2…", run: () => void pageLabelsFlow() },
   { id: "insertBlank", title: "Insert blank page after current", run: () => mutate("Inserted blank page", (t) => engine.insertBlank(t.info.id, t.page + 1, t.page)) },
   { id: "splitDoc", title: "Split document…", run: () => splitDocument() },
   { id: "extractPages", title: "Extract pages…", run: () => extractPages() },
@@ -2387,18 +2448,45 @@ const ribbon = setupRibbon($("#tasks"), $("#ribbon"), {
 });
 annot.setTool("hand");
 document.querySelectorAll<HTMLElement>("[data-cmd]").forEach((b) => (b.onclick = () => byId[b.dataset.cmd!]?.run()));
+/** Add an open document as a tab without switching to it. */
+function addBackgroundTab(info: DocInfo, name: string, path: string | null, dirty: boolean) {
+  const tab: Tab = { info, name, path, dirty, zoom: 1, fit: "width", page: 0, scrollTop: 0, query: "", hits: [], hitIndex: -1, selected: new Set(), anchor: 0, saveExtra: [] };
+  tabs.push(tab);
+  renderTabs();
+  return tab;
+}
 organizeUI = setupOrganize({
   host: $(".stage"),
-  tab: () => active,
-  render: (el, page, scale) => {
-    if (!active) return;
-    queue.unshift({ el, tab: active, page, scale });
-    pump();
+  engine,
+  active: () => active,
+  docs: () => tabs,
+  mutate: (doc, label, op) => mutateTab(doc as Tab, label, (t) => op(t.info.id)),
+  insertFiles: async (doc, list, at) => insertFilesInto(doc as Tab, list ? await filesFromList(list) : await pickFiles(true), at),
+  newDocument: async (doc, pages) => {
+    try {
+      const data = await engine.extract(doc.info.id, pages);
+      const info = await engine.open(data, "pages.pdf");
+      const rs = formatRanges(pages);
+      const t = addBackgroundTab(info, `${doc.name.replace(/\.pdf$/i, "")} (${rs.length <= 20 ? `pages ${rs}` : "extract"}).pdf`, null, true);
+      status(`Made ${t.name} from ${pages.length} page${pages.length === 1 ? "" : "s"}: it's open in a new tab. Save it from there.`);
+      return t;
+    } catch (e) {
+      status(`Couldn't make a new document: ${(e as Error).message}`);
+      return null;
+    }
   },
-  move: (pages, at) => mutate(`Moved ${pages.length} page${pages.length > 1 ? "s" : ""}`, (t) => engine.movePages(t.info.id, pages, at)),
-  insert: async (list, at) => insertFiles(await filesFromList(list), at),
-  rotate: (pages, deg) => mutate("Rotated", (t) => engine.rotatePages(t.info.id, pages, deg)),
-  remove: (pages) => mutate(`Deleted ${pages.length} page${pages.length > 1 ? "s" : ""}`, (t) => engine.deletePages(t.info.id, pages)).then(() => active?.selected.clear()),
+  openInBackground: async () => {
+    const [f] = await pickFiles(false);
+    if (!f) return null;
+    const info = await engine.open(f.data, f.name);
+    if (info.needsPassword) return (await engine.close(info.id), status(`${f.name} is password protected; open it first`), null);
+    return addBackgroundTab(info, f.name, f.path, false);
+  },
+  saveParts: async (doc, parts) => {
+    const stem = doc.name.replace(/\.pdf$/i, "");
+    const dir = await saveMany(parts.map((p, k) => ({ name: `${stem} - part ${k + 1}.pdf`, data: p.data })));
+    status(`Split into ${parts.length} files${dir ? ` in ${dir}` : ""}`);
+  },
   run: (id) => byId[id]?.run(),
   goToPage,
   status,

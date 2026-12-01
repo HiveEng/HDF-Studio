@@ -2,7 +2,7 @@
 title: Organizing pages
 section: Pages
 order: 1
-keywords: organize pages, page grid, drag and drop, assemble, insert pages, delete pages, rotate pages, reorder, move pages, duplicate, reverse, extract pages, split, merge, combine, blank page, page range, thumbnails, odd, even
+keywords: organize pages, page grid, drag and drop, assemble, replace pages, page labels, roman numerals, side by side, insert pages, delete pages, rotate pages, reorder, move pages, duplicate, reverse, extract pages, split, merge, combine, blank page, page range, thumbnails, odd, even
 context: tab:organize
 summary: Insert, delete, rotate, reorder, extract, split and merge pages.
 ---
@@ -26,6 +26,24 @@ Most commands act on the pages **selected** in the Pages panel, or on the curren
 ![Organize pages: a PDF dragged in from Explorer, about to go between pages 4 and 5](organize-pages.png "wide")
 
 Everything here can be undone with [[Ctrl+Z]].
+
+### More in Organize pages
+
+![Two documents side by side, page labels, a split marker and the + menu](organize-extras.png "wide")
+
+- **+ between pages.** Point at a page and click the **+** on its left edge (or after the last page): **Insert blank page here**, **Insert files here…**, or **Split here**.
+- **Split markers.** Each **Split here** draws a red dashed cut. **Split into N files** at the top saves the parts in one go. Click a marker's scissors to remove it.
+- **Two documents side by side.** Click the two-column button in the toolbar and pick another open document, or **Open a file alongside…**. Drag pages from one to the other to copy them, landing exactly where the blue bar shows.
+- **Drag pages out to a new document.** While you drag pages, a **Drop here: new document** box appears at the top. Drop on it and the pages become a new document in its own tab, shown alongside so you can keep adding to it. Save it from its tab.
+- **Right-click a page** for insert before/after, rotate, extract, replace, page labels, split and delete.
+
+## Replacing pages
+
+**Organize › Replace** swaps the selected pages for pages from another file, in the same place: choose the file, then which of its pages to use (any number). It is one step to undo.
+
+## Page labels
+
+**Organize › Page labels** numbers pages the way the document does, for example `i, ii, iii` for front matter and `M-1, M-2…` for a section. Choose the pages (a continuous range), the style (1, 2, 3 / i, ii / I, II / a, b / A, B, or none), an optional prefix and the starting number. Pages after the range keep their own labels. Organize pages shows the label with the page number in brackets, such as **M-1 (3)**. Choose **Remove all labels** to go back to plain page numbers.
 
 ## Inserting pages
 

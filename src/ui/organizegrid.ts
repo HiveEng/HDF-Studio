@@ -49,3 +49,9 @@ export function movedRange(pages: number[], at: number): number[] {
   const start = at - pages.filter((p) => p < at).length;
   return pages.map((_, k) => start + k);
 }
+
+/** Page groups for a split: `cuts` are the page indexes a new file starts at. */
+export function splitGroups(cuts: number[], pageCount: number): number[][] {
+  const edges = [0, ...[...new Set(cuts)].filter((c) => c > 0 && c < pageCount).sort((a, b) => a - b), pageCount];
+  return edges.slice(0, -1).map((a, k) => Array.from({ length: edges[k + 1] - a }, (_, j) => a + j));
+}
