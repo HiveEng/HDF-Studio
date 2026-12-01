@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createServer } from "vite";
-import { makeSampleDrawing } from "./sample-drawing";
+import { makeSampleDrawing, makeSamplePacket } from "./sample-drawing";
 import { makeFormPdf } from "../../test/fixtures";
 
 const require = createRequire(import.meta.url);
@@ -402,6 +402,26 @@ const SHOTS: Record<string, (p: Page) => Promise<void>> = {
     await p.waitForTimeout(900);
     const sel = (await p.locator(".cloud-win").count()) ? ".cloud-win" : ".modal";
     await save(p, "m365-open.png", await dialogClip(p, sel));
+  },
+  async organize(p) {
+    await open(p, makeSamplePacket(), "Submittal 23 05 00.pdf");
+    await run(p, "organizePages");
+    await p.waitForTimeout(1500);
+    // A PDF dragged in from File Explorer, hovering between pages 4 and 5: the caret shows where it will go.
+    const c = (await p.locator('.org-card[data-page="4"]').boundingBox())!;
+    const x = c.x + 12, y = c.y + c.height / 2;
+    await p.evaluate(([x, y]) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array([37, 80, 68, 70])], "RTU-3 cut sheet.pdf", { type: "application/pdf" }));
+      document.querySelector(".org-grid")!.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: dt }));
+      // The operating system draws the dragged file; stand in for it so the picture reads.
+      const chip = document.createElement("div");
+      chip.textContent = "RTU-3 cut sheet.pdf";
+      Object.assign(chip.style, { position: "fixed", zIndex: "99", left: `${x + 14}px`, top: `${y + 10}px`, padding: "6px 10px 6px 30px", borderRadius: "6px", background: "#fff", color: "#0D0D0D", font: "12px Segoe UI, sans-serif", boxShadow: "0 2px 10px rgba(0,0,0,.3)", backgroundImage: "linear-gradient(#e5252a,#e5252a)", backgroundSize: "14px 18px", backgroundRepeat: "no-repeat", backgroundPosition: "9px center" });
+      document.body.append(chip);
+    }, [x, y] as const);
+    await p.waitForTimeout(200);
+    await save(p, "organize-pages.png");
   },
   async help(p) {
     await open(p);

@@ -13,6 +13,7 @@ summary: Recent improvements to {{app}}.
 
 ## Recent improvements
 
+- **Organize pages** ([[Ctrl+Shift+P]]): see the whole document as a page grid, drag pages to reorder, and drag PDFs or images from File Explorer straight into the gap where they belong. See [Organizing pages](#organize/organize-pages-view).
 - **Window and crossing selection** of markups, like AutoCAD: drag left to right for markups fully inside, right to left for anything the box touches. [[Shift]]+click and [[Ctrl]]+click add or remove; [[Ctrl+A]] selects all on the page. Delete or restyle many at once. See [Selecting](#selecting).
 - **Pan anywhere** with the middle mouse button or [[Space]]+drag.
 - **Leaders** start at the box edge facing the arrow, and free leaders draw tip first. See [Callouts and leaders](#callouts-leaders).

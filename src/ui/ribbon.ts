@@ -10,7 +10,7 @@ import {
   FileSpreadsheet, Eraser, SquareDashed, ScanSearch, Shredder, Lock, LockOpen, File, FileDown, Workflow, ListChecks,
   MoveHorizontal, Maximize, PanelLeft, Search, ScanText, GitCompare, FolderSync, ClipboardCheck, Archive, Languages, Users, Printer, FormInput, WandSparkles, Sparkles, CloudDownload, CloudUpload, Accessibility, Images,
   Cloud, MessageSquareQuote, Spline, Pentagon, Ruler, RulerDimensionLine, DraftingCompass, Hash, Scaling, Crosshair, Waypoints, LandPlot, Settings, Split, Link, BookmarkPlus, Paperclip, Layers2,
-  Toolbox, SpellCheck, Magnet, ListOrdered, CalendarDays,
+  Toolbox, SpellCheck, Magnet, ListOrdered, CalendarDays, LayoutDashboard,
 } from "lucide";
 
 export function icon(node: IconNode, size = 18): SVGElement {
@@ -149,6 +149,9 @@ export const TASKS: Task[] = [
   {
     id: "organize", label: "Organize",
     groups: [
+      { label: "View", items: [
+        { cmd: "organizePages", label: "Organize pages", icon: LayoutDashboard, big: true, hint: "See every page as a grid: drag pages to reorder, and drag PDFs or images from Explorer between pages to insert them (Ctrl+Shift+P)" },
+      ] },
       { label: "Insert", items: [
         { cmd: "insertFile", label: "From file", icon: FileInput, big: true, hint: "Insert all or some pages from another file at the start, the end, or before or after a page" },
         { cmd: "insertBlank", label: "Blank page", icon: FilePlus2 },

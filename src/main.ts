@@ -30,6 +30,7 @@ import { showAltTextDialog } from "./ui/accessibility";
 import { printPages } from "./ui/print";
 import { checkForUpdates } from "./ui/update";
 import { setupHelp } from "./ui/help";
+import { setupOrganize } from "./ui/organize";
 import { ribbonTable, shortcutTable, genText } from "./ui/helpgen";
 import type { WatchFs } from "./automation/watch";
 
@@ -64,6 +65,8 @@ interface Tab {
 }
 const tabs: Tab[] = [];
 let active: Tab | null = null;
+/** Full-window Organize pages grid; set up once the commands exist. */
+let organizeUI: ReturnType<typeof setupOrganize> | null = null;
 const dpr = () => window.devicePixelRatio || 1;
 const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 6, 8];
 const PAGE_GAP = 12;
@@ -224,6 +227,7 @@ function buildView() {
       status(`This document has ${n} form field${n === 1 ? "" : "s"}. Tab moves between them.`);
     }
   });
+  organizeUI?.refresh();
 }
 
 function applyZoom(z: number, keepCenter = true) {
@@ -729,23 +733,36 @@ thumbsEl.addEventListener("keydown", (e) => {
   }
 });
 
-async function insertFiles(files: OpenedFile[], at: number) {
-  if (!active || !files.length) return;
+/** Insert whole files at page index `at` (PDFs as they are; images, XPS, HTML… converted first). Returns pages added. */
+async function insertFiles(files: OpenedFile[], at: number): Promise<number> {
+  if (!active || !files.length) return 0;
+  const { canOpen, needsOffice } = await import("./engine/convert");
+  const skipped = files.filter((f) => !canOpen(f.name));
+  files = files.filter((f) => canOpen(f.name));
+  if (!files.length) {
+    status(`Can't insert ${skipped.map((f) => f.name).join(", ")}: ${skipped.some((f) => needsOffice(f.name)) ? "convert Office files to PDF first (Create PDF)" : "not a PDF or image"}`);
+    return 0;
+  }
+  let added = 0;
   await mutate(`Inserted ${files.map((f) => f.name).join(", ")}`, async (t) => {
     let info = t.info;
     let pos = at;
     for (const f of files) {
-      const src = await engine.open(f.data, f.name);
+      const data = /\.pdf$/i.test(f.name) ? f.data : await engine.toPdf([{ name: f.name, data: f.data.slice() }], { pageSize: "auto" });
+      const src = await engine.open(data, f.name.replace(/\.[^.]+$/, ".pdf"));
       try {
         if (src.needsPassword) throw new Error(`${f.name} is password protected; open it first`);
         info = await engine.insertFrom(t.info.id, pos, src.id);
         pos += src.pageCount;
+        added += src.pageCount;
       } finally {
         await engine.close(src.id);
       }
     }
     return info;
   });
+  if (added) status(`Inserted ${added} page${added === 1 ? "" : "s"} from ${files.map((f) => f.name).join(", ")} as page${added === 1 ? "" : "s"} ${at + 1}${added > 1 ? `-${at + added}` : ""}${skipped.length ? ` (skipped ${skipped.map((f) => f.name).join(", ")})` : ""}. Ctrl+Z to undo.`);
+  return added;
 }
 
 async function mergeFiles() {
@@ -2232,6 +2249,7 @@ const commands: Command[] = [
   { id: "saveCloud", title: "Save to OneDrive or SharePoint…", keys: "Ctrl+Alt+S", run: () => active && void saveToCloud(active, true) },
   { id: "cloudWeb", title: "Show this file in OneDrive/SharePoint (browser)", run: () => active?.cloud?.webUrl ? openExternal(active.cloud.webUrl) : status("This file isn't from OneDrive or SharePoint") },
   { id: "saveAsImages", title: "Save pages as images (PNG, TIFF, JPEG, BMP) for AutoCAD…", run: () => void saveAsImages() },
+  { id: "organizePages", title: "Organize pages: full-window page grid; drag to reorder, drop files from Explorer between pages", keys: "Ctrl+Shift+P", run: () => organizeUI?.toggle() },
   { id: "insertBlank", title: "Insert blank page after current", run: () => mutate("Inserted blank page", (t) => engine.insertBlank(t.info.id, t.page + 1, t.page)) },
   { id: "splitDoc", title: "Split document…", run: () => splitDocument() },
   { id: "extractPages", title: "Extract pages…", run: () => extractPages() },
@@ -2369,6 +2387,22 @@ const ribbon = setupRibbon($("#tasks"), $("#ribbon"), {
 });
 annot.setTool("hand");
 document.querySelectorAll<HTMLElement>("[data-cmd]").forEach((b) => (b.onclick = () => byId[b.dataset.cmd!]?.run()));
+organizeUI = setupOrganize({
+  host: $(".stage"),
+  tab: () => active,
+  render: (el, page, scale) => {
+    if (!active) return;
+    queue.unshift({ el, tab: active, page, scale });
+    pump();
+  },
+  move: (pages, at) => mutate(`Moved ${pages.length} page${pages.length > 1 ? "s" : ""}`, (t) => engine.movePages(t.info.id, pages, at)),
+  insert: async (list, at) => insertFiles(await filesFromList(list), at),
+  rotate: (pages, deg) => mutate("Rotated", (t) => engine.rotatePages(t.info.id, pages, deg)),
+  remove: (pages) => mutate(`Deleted ${pages.length} page${pages.length > 1 ? "s" : ""}`, (t) => engine.deletePages(t.info.id, pages)).then(() => active?.selected.clear()),
+  run: (id) => byId[id]?.run(),
+  goToPage,
+  status,
+});
 onDocState = (has) => ribbon.setHasDocument(has);
 document.querySelectorAll('[data-cmd="toggleSnap"]').forEach((b) => b.classList.toggle("active", eng.snapOn));
 onDocState(!!active);
@@ -2509,7 +2543,7 @@ void signIn.start();
 const STATIC_ICONS: Record<string, I.IconNode> = {
   search: I.Search, up: I.ChevronUp, down: I.ChevronDown, command: I.LayoutGrid, undo: I.Undo2, redo: I.Redo2,
   pages: I.LayoutGrid, outline: I.ListTree, results: I.ScanSearch, comments: I.MessagesSquare, attach: I.Paperclip, layers: I.Layers2, chest: I.Toolbox,
-  rotl: I.RotateCcw, rotr: I.RotateCw, blank: I.FilePlus2, insert: I.FileInput, extract: I.FileOutput, trash: I.Trash2,
+  organize: I.Maximize2, rotl: I.RotateCcw, rotr: I.RotateCw, blank: I.FilePlus2, insert: I.FileInput, extract: I.FileOutput, trash: I.Trash2,
   left: I.ChevronLeft, right: I.ChevronRight, zoomin: I.ZoomIn, zoomout: I.ZoomOut, fitw: I.MoveHorizontal, fitp: I.Maximize,
   open: I.FolderOpen, create: I.FilePlus, merge: I.Merge, batch: I.Workflow, blankdoc: I.File, cert: I.FileKey, compare: I.GitCompare,
   cloud: I.CloudDownload, settings: I.Settings, help: I.CircleHelp,

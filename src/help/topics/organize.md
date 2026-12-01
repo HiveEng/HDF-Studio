@@ -2,7 +2,7 @@
 title: Organizing pages
 section: Pages
 order: 1
-keywords: insert pages, delete pages, rotate pages, reorder, move pages, duplicate, reverse, extract pages, split, merge, combine, blank page, page range, thumbnails, odd, even
+keywords: organize pages, page grid, drag and drop, assemble, insert pages, delete pages, rotate pages, reorder, move pages, duplicate, reverse, extract pages, split, merge, combine, blank page, page range, thumbnails, odd, even
 context: tab:organize
 summary: Insert, delete, rotate, reorder, extract, split and merge pages.
 ---
@@ -11,6 +11,21 @@ summary: Insert, delete, rotate, reorder, extract, split and merge pages.
 ![The Organize tab](ribbon-organize.png "wide")
 
 Most commands act on the pages **selected** in the Pages panel, or on the current page if none are selected. Select with [[Ctrl]]+click and [[Shift]]+click on thumbnails; see [Sidebar panels](#panels/pages).
+
+## Organize pages view
+
+**Organize › Organize pages** ([[Ctrl+Shift+P]]) shows the whole document as a grid of page thumbnails, filling the window. It is the quickest way to assemble a package:
+
+- **Insert files by dragging.** Drag PDFs (or images) from File Explorer, or from your browser's downloads list, and let go between the pages where they belong. A blue bar shows exactly where they will go, and the status bar says "between pages 4 and 5". Several files go in the order you dragged them. The new pages come in selected, so [[Delete]] removes any you didn't want.
+- **Reorder by dragging.** Drag a page, or a selection of pages, to a new gap.
+- **Select** with click, [[Ctrl]]+click and [[Shift]]+click, or [[Ctrl+A]]. Arrow keys move around the grid.
+- **Rotate or delete** with the buttons that appear when you point at a page, or with the toolbar at the top, which acts on the selection.
+- **Size** changes the thumbnail size ([[Ctrl]]+wheel works too).
+- Double-click a page, or press [[Enter]], to open it; **Done** or [[Esc]] goes back to the document.
+
+![Organize pages: a PDF dragged in from Explorer, about to go between pages 4 and 5](organize-pages.png "wide")
+
+Everything here can be undone with [[Ctrl+Z]].
 
 ## Inserting pages
 
@@ -22,7 +37,7 @@ Most commands act on the pages **selected** in the Pages panel, or on the curren
 
 ![Where inserted pages go](d-insert.svg "plain")
 
-You can also drag PDF files from File Explorer onto the Pages panel, between the thumbnails where they should go.
+You can also drag PDF files from File Explorer between pages in [Organize pages](#organize/organize-pages-view), or onto the Pages panel between the thumbnails.
 
 **Blank page** adds an empty page after the current one. **Duplicate** copies the selected pages.
 
