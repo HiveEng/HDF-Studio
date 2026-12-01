@@ -179,3 +179,30 @@ if (process.argv[1]?.endsWith("sample-drawing.ts")) {
   const fs = await import("node:fs");
   fs.writeFileSync(process.argv[2] ?? "sample-drawing.pdf", makeSampleDrawing());
 }
+
+/** A small submittal packet (letter pages, plus the floor plan sheet) for the Organize pages screenshot. */
+export function makeSamplePacket(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const helv = doc.addSimpleFont(new mupdf.Font("Helvetica"));
+  const bold = doc.addSimpleFont(new mupdf.Font("Helvetica-Bold"));
+  const esc = (s: string) => s.replace(/([()\\])/g, "\\$1");
+  const pages: [string, string, [number, number, number]][] = [
+    ["Submittal 23 05 00", "Cover sheet", [0.02, 0.78, 0.95]],
+    ["Transmittal", "Contractor transmittal form", [0.34, 0.35, 0.35]],
+    ["Product data", "Rooftop unit RTU-1", [0.77, 0.85, 0.2]],
+    ["Product data", "Rooftop unit RTU-2", [0.77, 0.85, 0.2]],
+    ["Wiring diagram", "RTU-1 and RTU-2 controls", [0.95, 0.8, 0.02]],
+    ["Warranty", "Manufacturer warranty", [0.34, 0.35, 0.35]],
+  ];
+  for (const [title, sub, [r, g, b]] of pages) {
+    const out: string[] = [];
+    out.push(`${r} ${g} ${b} rg 0 700 612 92 re f`);
+    out.push(`BT /F2 30 Tf 1 1 1 rg 48 732 Td (${esc(title)}) Tj ET`);
+    out.push(`BT /F1 18 Tf 0.1 0.1 0.1 rg 48 650 Td (${esc(sub)}) Tj ET`);
+    out.push("0.85 0.85 0.85 rg");
+    for (let k = 0; k < 14; k++) out.push(`48 ${600 - k * 30} ${k % 4 === 3 ? 300 : 516} 10 re f`);
+    out.push(`0.6 G 1 w 48 120 240 140 re S 324 120 240 140 re S`);
+    doc.insertPage(-1, doc.addPage([0, 0, 612, 792], 0, { Font: { F1: helv, F2: bold } }, out.join("\n")));
+  }
+  return new Uint8Array(doc.saveToBuffer("compress").asUint8Array());
+}

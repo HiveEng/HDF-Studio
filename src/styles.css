@@ -142,6 +142,11 @@ button.primary.danger { background: var(--danger); color: #fff; }
 main { display: grid; grid-template-columns: 48px 260px 1fr; min-height: 0; }
 main.no-sidebar { grid-template-columns: 48px 0 1fr; }
 main.no-sidebar #sidebar { border-right: 0; }
+/* The Organize pages grid already shows every page: give it the sidebar's room too. */
+body.organizing main { grid-template-columns: 48px 0 1fr; }
+body.organizing #sidebar { border-right: 0; }
+/* Page and zoom controls belong to the page view; the grid has its own Size slider. */
+body.organizing #viewbar { visibility: hidden; }
 body.nodoc main { grid-template-columns: 0 0 1fr; }
 body.nodoc #rail, body.nodoc #sidebar { visibility: hidden; border: 0; }
 #rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--panel); border-right: 1px solid var(--border); }
@@ -249,6 +254,62 @@ main.no-sidebar #rail button.active::before { display: none; }
 .thumb.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
 .thumb.drop-before { box-shadow: 0 -3px 0 var(--accent); }
 .thumb.drop-after { box-shadow: 0 3px 0 var(--accent); }
+
+/* ---------- Organize pages (full-window page grid) ---------- */
+#organize { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--canvas); outline: none; }
+#organize.hidden { display: none; }
+.org-bar { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; white-space: nowrap; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 13px; }
+.org-title { font-weight: 600; }
+.org-count { font-variant-numeric: tabular-nums; }
+.org-hint { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1100px) { .org-hint { display: none; } }
+.org-spacer { flex: 1 0 0; }
+.org-tools { display: flex; gap: 2px; }
+.org-tools .icon-btn { color: var(--muted); }
+.org-tools .icon-btn:hover { color: var(--text); }
+.org-size { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.org-size input { width: 110px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
+.org-body { flex: 1; min-height: 0; display: flex; }
+.org-pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.org-pane.hidden { display: none; }
+.org-side { border-left: 2px solid var(--border-strong); background: color-mix(in srgb, var(--canvas) 85%, var(--panel)); }
+.org-side-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; font-size: 12px; font-weight: 600; background: var(--panel-2); border-bottom: 1px solid var(--border); }
+.org-grid { flex: 1; min-height: 0; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 16px; padding: 20px 24px 80px; outline: none; }
+.org-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 10px; border: 2px solid transparent; cursor: grab; user-select: none; }
+.org-card:hover { background: var(--hover); }
+.org-card.current span { color: var(--text); font-weight: 600; }
+.org-card.selected { border-color: var(--accent); background: var(--accent-soft); }
+.org-card.dragging { opacity: .35; }
+.org-frame { position: relative; display: grid; place-items: center; }
+.org-frame .page { box-shadow: var(--shadow-1), 0 0 0 1px var(--border); border-radius: 2px; }
+.org-card span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.org-acts { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); display: none; gap: 2px; padding: 3px; border-radius: 8px; background: var(--panel); box-shadow: var(--shadow-2); }
+.org-card:hover .org-acts { display: flex; }
+.org-grid.dropping .org-acts { display: none; }
+.org-acts .icon-btn { width: 26px; height: 26px; color: var(--muted); }
+.org-acts .icon-btn:hover { color: var(--text); }
+.org-caret { position: absolute; width: 4px; border-radius: 2px; background: var(--hive-cyan, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hive-cyan, var(--accent)) 25%, transparent); pointer-events: none; z-index: 4; }
+.org-caret::before, .org-caret::after { content: ""; position: absolute; left: -4px; width: 12px; height: 12px; border-radius: 50%; background: inherit; }
+.org-caret::before { top: -6px; }
+.org-caret::after { bottom: -6px; }
+.org-caret.hidden { display: none; }
+.org-label small { color: var(--muted); font-weight: 400; }
+/* "+" in the gap between pages: insert or split there. */
+.org-plus { position: absolute; top: 38%; width: 22px; height: 22px; padding: 0; border-radius: 50%; display: none; place-items: center; z-index: 2; background: var(--panel); color: var(--text); border: 1px solid var(--border-strong); box-shadow: var(--shadow-1); }
+.org-plus.before { left: -19px; }
+.org-plus.after { right: -19px; }
+.org-card:hover .org-plus { display: grid; }
+.org-plus:hover { background: var(--accent-fill); color: var(--on-accent); border-color: transparent; }
+.org-grid.dropping .org-plus { display: none; }
+/* Split marker: a dashed cut line in the gap before a page. */
+.org-card.split-before::before { content: ""; position: absolute; left: -11px; top: 4px; bottom: 4px; border-left: 2px dashed #e5484d; }
+.org-cut { position: absolute; left: -21px; top: 4px; width: 22px; height: 22px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: #e5484d; color: #fff; border: 0; z-index: 2; }
+.org-newdoc { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border: 2px dashed var(--accent); border-radius: 8px; color: var(--accent); font-size: 12px; font-weight: 600; }
+.org-newdoc.hidden { display: none; }
+.org-newdoc.over { background: var(--accent-soft); border-style: solid; }
+.org-split-go { display: inline-flex; align-items: center; gap: 4px; border-color: #e5484d; color: #e5484d; font-weight: 600; }
+.org-split-go.hidden { display: none; }
+.org-dragbadge { position: fixed; top: -100px; left: 0; padding: 6px 10px; border-radius: 8px; background: var(--accent); color: #fff; font: 600 12px system-ui; }
 .batch { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; width: min(1100px, 95vw); height: min(680px, 90vh); display: grid; grid-template-columns: 1fr 1.3fr 1fr; grid-template-rows: auto 1fr; gap: 0; box-shadow: var(--shadow-2), 0 24px 60px rgba(13,13,13,.3); overflow: hidden; }
 .batch header { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .batch header h2 { margin: 0; font-size: 16px; }
