@@ -2,6 +2,8 @@
 // flat form (underscores, ☐ boxes, drawn lines and boxes). Rectangles are page display space
 // (points, origin top-left), like everything else in the UI.
 import * as mupdf from "mupdf";
+import { fieldImageStamps, transformImageStamp } from "./annotations";
+import type { Xf } from "./xform";
 import { readLogic, writeLogic, recalculate, setDisplayed, NO_LOGIC, type FieldLogic } from "./formcalc";
 
 export type NewFieldType = "text" | "date" | "checkbox" | "radio" | "combobox" | "listbox" | "signature" | "button";
@@ -578,11 +580,19 @@ export function fieldProps(doc: mupdf.PDFDocument, pageIndex: number, key: numbe
 
 export function updateField(doc: mupdf.PDFDocument, pageIndex: number, key: number, patch: FieldPatch) {
   const page = doc.loadPage(pageIndex) as mupdf.PDFPage;
+  // Signature pictures placed in a signature field move and resize with it.
+  let carry: { key: number; xf: Xf }[] = [], from: number[] = [];
   try {
     const w = findWidget(page, key);
     const o = w.getObject();
     const fd = fieldDict(o);
     const type = w.getFieldType();
+    if (type === "signature" && (patch.rect || patch.name)) {
+      from = Array.from(w.getBounds());
+      carry = fieldImageStamps(page, w.getName(), from);
+      if (patch.name?.trim()) for (const a of page.getAnnotations()) if (carry.some((c) => c.key === a.getObject().asIndirect())) a.getObject().put("HDSField", doc.newString(patch.name.trim()));
+      if (!patch.rect) carry = [];
+    }
     const toggle = w.isCheckbox() || w.isRadioButton();
     if (patch.name !== undefined && patch.name.trim() && patch.name !== w.getName()) {
       const taken = fieldNames(doc);
@@ -635,7 +645,15 @@ export function updateField(doc: mupdf.PDFDocument, pageIndex: number, key: numb
   } finally {
     page.destroy();
   }
+  if (patch.rect) for (const c of carry) transformImageStamp(doc, pageIndex, c.key, refit(c.xf, from, patch.rect));
   if (patch.logic) recalculate(doc);
+}
+
+/** Where a picture inside box `from` goes when the box becomes `to`: same relative spot, scaled evenly. */
+export function refit(t: Xf, from: number[], to: number[]): Xf {
+  const fw = from[2] - from[0] || 1, fh = from[3] - from[1] || 1;
+  const sx = (to[2] - to[0]) / fw, sy = (to[3] - to[1]) / fh, s = Math.min(sx, sy);
+  return { cx: to[0] + (t.cx - from[0]) * sx, cy: to[1] + (t.cy - from[1]) * sy, w: t.w * s, h: t.h * s, angle: t.angle };
 }
 
 function removeFrom(arr: mupdf.PDFObject, num: number) {

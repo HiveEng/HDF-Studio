@@ -795,8 +795,12 @@ export class Engine {
     return forms.mailMerge(template, forms.parseCsv(csv), o);
   }
 
-  placeImage(id: number, pageIndex: number, rect: number[], png: Uint8Array, label?: string): number {
-    return this.op(id, "Place signature", () => forms.placeImage(this.pdf(id), pageIndex, rect, png, label));
+  placeImage(id: number, pageIndex: number, rect: number[], png: Uint8Array, label?: string, field?: { name: string; rect: number[] }): number {
+    return this.op(id, "Place signature", () => forms.placeImage(this.pdf(id), pageIndex, rect, png, label, field));
+  }
+
+  clearFieldSignature(id: number, pageIndex: number, field: string, rect: number[]): number {
+    return this.op(id, "Remove signature", () => forms.clearFieldSignature(this.pdf(id), pageIndex, field, rect));
   }
 
   // ---------- Digital signatures ----------

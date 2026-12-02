@@ -789,11 +789,25 @@ function imageStampXf(a: mupdf.PDFAnnotation): Xf | undefined {
   }
 }
 
+/** Stamp names that PDF viewers (mupdf included) may redraw as a rubber stamp such as a red "DRAFT". */
+const STANDARD_STAMPS = new Set(["Approved", "Experimental", "NotApproved", "AsIs", "Expired", "NotForPublicRelease", "Confidential", "Final", "Sold", "Departmental", "ForComment", "TopSecret", "Draft", "ForPublicRelease"]);
+
+/**
+ * Image stamps get a name of their own. A new stamp is named /Draft, and a viewer that decides
+ * to redraw the appearance (after a save, an edit or a form recalculation) would then paint a red
+ * "DRAFT" box over the signature instead of the picture.
+ */
+function nameImageStamp(doc: mupdf.PDFDocument, o: mupdf.PDFObject) {
+  const n = o.get("Name");
+  if (!n.isName() || STANDARD_STAMPS.has(n.asName())) o.put("Name", doc.newName("HDSImage"));
+}
+
 function drawImageStamp(doc: mupdf.PDFDocument, page: mupdf.PDFPage, a: mupdf.PDFAnnotation) {
   const o = a.getObject();
   const img = o.get("HDFImgX");
   const x = o.get("HDFImg");
   if (img.isNull() || !x.isArray()) return;
+  nameImageStamp(doc, o);
   const [cx, cy, w, h, angle] = [0, 1, 2, 3, 4].map((i) => x.get(i).asNumber());
   // Draw in user space with BBox = Rect, so the form maps onto the page one-to-one.
   const toUser = mupdf.Matrix.invert(page.getTransform());
@@ -878,6 +892,25 @@ export function uprightImageStamp(doc: mupdf.PDFDocument, page: mupdf.PDFPage, a
   const t = xfFromRect(rect);
   o.put("HDFImg", toPdfArray(doc, [t.cx, t.cy, t.w, t.h, t.angle]));
   drawImageStamp(doc, page, a);
+}
+
+/**
+ * Signature images that belong to a form field: those placed in it (tagged with the field's
+ * name), or for older files any image stamp whose centre sits inside the field.
+ */
+export function fieldImageStamps(page: mupdf.PDFPage, name: string, rect: number[]): { key: number; xf: Xf }[] {
+  const out: { key: number; xf: Xf }[] = [];
+  for (const a of page.getAnnotations()) {
+    if (a.getType() !== "Stamp") continue;
+    const o = a.getObject();
+    const tag = o.get("HDSField");
+    if (tag.isString() && tag.asString() !== name) continue;
+    const xf = imageStampXf(a);
+    if (!xf) continue;
+    const inside = xf.cx >= rect[0] && xf.cx <= rect[2] && xf.cy >= rect[1] && xf.cy <= rect[3];
+    if ((tag.isString() && tag.asString() === name) || (!tag.isString() && inside)) out.push({ key: keyOf(a), xf });
+  }
+  return out;
 }
 
 /** Move, resize and/or rotate an image stamp such as a signature. */

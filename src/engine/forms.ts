@@ -1,6 +1,6 @@
 // Form filling (AcroForm) and signature images.
 import * as mupdf from "mupdf";
-import { uprightImageStamp } from "./annotations";
+import { uprightImageStamp, fieldImageStamps } from "./annotations";
 import { readLogic, normalize, setDisplayed, recalculate, display, type FieldLogic } from "./formcalc";
 
 export interface FieldInfo {
@@ -54,7 +54,9 @@ export function listFields(doc: mupdf.PDFDocument): FieldInfo[] {
     for (const w of page.getWidgets()) {
       const type = w.getFieldType();
       const logic = readLogic(w.getObject());
-      const value = type === "signature" ? (w.getObject().get("V").isNull() ? "" : "signed") : w.getValue() ?? "";
+      // Signed digitally (/V), or with a signature picture placed in the field.
+      const stamped = type === "signature" && fieldImageStamps(page, w.getName(), Array.from(w.getBounds())).length > 0;
+      const value = type === "signature" ? (!w.getObject().get("V").isNull() ? "signed" : stamped ? "stamped" : "") : w.getValue() ?? "";
       out.push({
         key: keyOf(w),
         page: i,
@@ -173,17 +175,32 @@ export function clearForm(doc: mupdf.PDFDocument) {
 }
 
 /** Place a signature (or any) image on a page as a stamp annotation. */
-export function placeImage(doc: mupdf.PDFDocument, pageIndex: number, rect: number[], png: Uint8Array, label = "Signature"): number {
+export function placeImage(doc: mupdf.PDFDocument, pageIndex: number, rect: number[], png: Uint8Array, label = "Signature", field?: { name: string; rect: number[] }): number {
   const page = doc.loadPage(pageIndex) as mupdf.PDFPage;
   try {
+    // Signing a field again replaces the signature already in it.
+    if (field) for (const s of fieldImageStamps(page, field.name, field.rect)) page.deleteAnnotation(page.getAnnotations().find((x) => x.getObject().asIndirect() === s.key)!);
     const a = page.createAnnotation("Stamp");
     a.setRect(rect as mupdf.Rect);
     a.setStampImage(new mupdf.Image(png));
     a.setContents(label);
     a.setModificationDate(new Date());
     a.update();
+    if (field) a.getObject().put("HDSField", doc.newString(field.name));
     uprightImageStamp(doc, page, a, rect);
     return a.getObject().asIndirect();
+  } finally {
+    page.destroy();
+  }
+}
+
+/** Take the signature pictures out of a signature field. */
+export function clearFieldSignature(doc: mupdf.PDFDocument, pageIndex: number, field: string, rect: number[]): number {
+  const page = doc.loadPage(pageIndex) as mupdf.PDFPage;
+  try {
+    const keys = fieldImageStamps(page, field, rect).map((s) => s.key);
+    for (const a of page.getAnnotations()) if (keys.includes(a.getObject().asIndirect())) page.deleteAnnotation(a);
+    return keys.length;
   } finally {
     page.destroy();
   }

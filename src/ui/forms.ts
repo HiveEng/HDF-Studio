@@ -8,7 +8,8 @@ export interface FormDeps {
   pageEl(i: number): HTMLElement | undefined;
   refreshPage(i: number): void;
   changed(label: string): void;
-  signField(f: FieldInfo): void;
+  /** Clicked a signature field at (x, y) on screen. */
+  signField(f: FieldInfo, x: number, y: number): void;
   status?(msg: string): void;
   /** A push button was clicked: clear the form, print or open its link. */
   pressButton?(f: FieldInfo): void;
@@ -33,7 +34,7 @@ export function setupForms(d: FormDeps) {
 
   function place(docId: number, sizes: [number, number][], f: FieldInfo) {
     const pageEl = d.pageEl(f.page);
-    if (!pageEl || (f.type === "button" && (!f.action || f.action.kind === "none")) || (f.type === "signature" && f.value)) return; // signed: show its own appearance
+    if (!pageEl || (f.type === "button" && (!f.action || f.action.kind === "none")) || (f.type === "signature" && f.value === "signed")) return; // signed digitally: show its own appearance
     const [pw, ph] = sizes[f.page];
     const [x0, y0, x1, y1] = f.rect;
     let el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement;
@@ -97,8 +98,10 @@ export function setupForms(d: FormDeps) {
         break;
       }
       case "signature":
-        el = Object.assign(document.createElement("button"), { textContent: f.value ? "Signed" : "Sign here", type: "button" });
-        el.onclick = () => d.signField(f);
+        // Once a signature picture is in the field, the button is see-through so the signature shows.
+        el = Object.assign(document.createElement("button"), { textContent: f.value ? "" : "Sign here", type: "button", title: f.value ? `${f.name}: signed. Click to change or remove the signature` : `${f.name}: click to sign` });
+        if (f.value) el.classList.add("signed");
+        el.onclick = (e) => d.signField(f, e.clientX, e.clientY);
         break;
       case "button":
         // Transparent over the button's own drawing; clicking runs its action.

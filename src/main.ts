@@ -18,7 +18,7 @@ import * as I from "lucide";
 import { setupForms } from "./ui/forms";
 import { setupFormDesign } from "./ui/formdesign";
 import { setupEdit } from "./ui/edit";
-import { getSignature, clearSignature, pngSize } from "./ui/signature";
+import { getSignature, clearSignature, savedSignature, pngSize } from "./ui/signature";
 import { parseRanges, formatRanges } from "./engine/ranges";
 import { ask, confirmDialog, type Field } from "./ui/dialog";
 import { openBatch, type BatchDeps } from "./ui/batch";
@@ -1675,10 +1675,11 @@ const editUI = setupEdit({
 
 // ---------- Forms & signatures ----------
 let pendingPlacement: ((page: number, at: [number, number]) => Promise<void>) | null = null;
-async function placeSignature(page: number, at: [number, number], rect?: number[]) {
+async function placeSignature(page: number, at: [number, number], rect?: number[], field?: string, fresh = false) {
   if (!active) return;
   const t = active;
-  const png = await getSignature();
+  const fieldRect = rect;
+  const png = await getSignature(fresh);
   if (!png) return;
   const [pw, ph] = pngSize(png);
   if (!rect) {
@@ -1691,11 +1692,12 @@ async function placeSignature(page: number, at: [number, number], rect?: number[
     const w = pw * s, h = ph * s;
     rect = [x0 + (x1 - x0 - w) / 2, y0 + (y1 - y0 - h) / 2, x0 + (x1 - x0 + w) / 2, y0 + (y1 - y0 + h) / 2];
   }
-  await engine.placeImage(t.info.id, page, rect, png, `Signed by ${localStorage.getItem("hdfstudio.author") || "Reviewer"} on ${new Date().toLocaleDateString()}`);
+  await engine.placeImage(t.info.id, page, rect, png, `Signed by ${localStorage.getItem("hdfstudio.author") || "Reviewer"} on ${new Date().toLocaleDateString()}`, field && fieldRect ? { name: field, rect: fieldRect } : undefined);
   t.dirty = true;
   renderTabs();
   refreshPage(page);
   annot.refreshComments();
+  if (field) void formsUI.render();
   status("Signature placed. With the Hand tool, click it to move, resize or rotate it, or right-click for more. Flatten to lock it in.");
 }
 const formsUI = setupForms({
@@ -1710,7 +1712,32 @@ const formsUI = setupForms({
     renderTabs();
     status(`${label}. Ctrl+Z to undo.`);
   },
-  signField: (f) => placeSignature(f.page, [0, 0], f.rect),
+  signField: (f, x, y) => {
+    const sign = (fresh: boolean) => void placeSignature(f.page, [0, 0], f.rect, f.name, fresh);
+    const saved = !!savedSignature();
+    // Nothing saved yet and nothing to change: go straight to making a signature.
+    if (!saved && !f.value) return sign(true);
+    const items: MenuItem[] = [
+      ...(saved ? [{ label: f.value ? "Replace with my saved signature" : "Use my saved signature", run: () => sign(false) }] : []),
+      { label: saved ? "Create a new signature…" : "Sign…", run: () => sign(true) },
+    ];
+    if (f.value)
+      items.push({ sep: true }, {
+        label: "Remove signature",
+        danger: true,
+        run: async () => {
+          if (!active) return;
+          await engine.clearFieldSignature(active.info.id, f.page, f.name, f.rect);
+          active.dirty = true;
+          renderTabs();
+          refreshPage(f.page);
+          annot.refreshComments();
+          void formsUI.render();
+          status("Signature removed. Ctrl+Z to undo.");
+        },
+      });
+    showMenu(x, y, items, f.name);
+  },
   status,
   pressButton: async (f) => {
     const a = f.action;
