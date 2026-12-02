@@ -28,6 +28,7 @@ import { startWatching, openWatchPanel } from "./ui/watch";
 import { showCheckReport } from "./ui/check";
 import { showAltTextDialog } from "./ui/accessibility";
 import { printPages } from "./ui/print";
+import { showPrintDialog } from "./ui/printpreview";
 import { checkForUpdates } from "./ui/update";
 import { setupHelp } from "./ui/help";
 import { setupOrganize } from "./ui/organize";
@@ -892,35 +893,31 @@ async function compareFiles() {
 }
 
 // ---------- Print ----------
-async function printDoc() {
+async function printDoc(preview = false) {
   if (!active) return;
   const t = active;
-  const saved = JSON.parse(localStorage.getItem("hdfstudio.print") ?? "{}") as Record<string, string>;
-  const r = await ask(`Print ${t.name}`, [
-    { name: "which", label: "Pages", type: "select", value: t.selected.size > 1 ? "selected" : "all", options: [["all", `All pages (${t.info.pageCount})`], ["current", `Current page (${t.page + 1})`], ...(t.selected.size > 1 ? [["selected", `Selected pages (${formatRanges(targetPages())})`] as [string, string]] : []), ["range", "Page range…"]] },
-    { name: "range", label: "Or a page range", value: "", placeholder: 'e.g. "1-3, 7, 10-", "odd", "even"' },
-    { name: "fit", label: "Size", type: "select", value: saved.fit ?? "actual", options: [["actual", "Actual size (keeps drawings to scale)"], ["fit", "Fit to paper"]], hint: "Actual size prints each page at its own size, so use paper that matches (e.g. 11x17 or ARCH D for drawings). Choose the printer, paper, copies and colour in the next window." },
-    { name: "markups", label: "Include", type: "select", value: saved.markups ?? "yes", options: [["yes", "Document and markups"], ["no", "Document only (no comments or form fields)"]] },
-    { name: "dpi", label: "Quality", type: "select", value: saved.dpi ?? "300", options: [["150", "Draft (150 dpi, faster)"], ["300", "Standard (300 dpi)"], ["600", "High (600 dpi, for fine drawing detail)"]] },
-  ], "Print…");
+  const r = await showPrintDialog({
+    title: `${preview ? "Print preview" : "Print"}: ${t.name}`,
+    pageCount: t.info.pageCount,
+    current: t.page,
+    selected: t.selected.size > 1 ? targetPages() : undefined,
+    sizes: t.info.pageSizes,
+    render: (page, dpi, markups) => engine.printImage(t.info.id, page, dpi, markups),
+    parseRanges,
+    formatRanges,
+  });
   if (!r) return;
-  localStorage.setItem("hdfstudio.print", JSON.stringify({ fit: r.fit, markups: r.markups, dpi: r.dpi }));
-  let pages: number[];
-  try {
-    if (r.range.trim() && r.which === "all") r.which = "range";
-    pages = r.which === "all" ? [...Array(t.info.pageCount).keys()] : r.which === "current" ? [t.page] : r.which === "selected" ? targetPages() : parseRanges(r.range, t.info.pageCount);
-  } catch (e) {
-    return status(`Print: ${(e as Error).message}`);
-  }
-  if (!pages.length) return status("Print: no pages in that range");
+  const pages = r.pages;
   const prog = showProgress("Preparing to print");
   try {
     const ok = await printPages({
       pages,
       sizes: t.info.pageSizes,
-      dpi: +r.dpi,
-      markups: r.markups === "yes",
-      fit: r.fit === "fit" ? "fit" : "actual",
+      dpi: r.dpi,
+      markups: r.markups,
+      fit: r.fit,
+      paper: r.paper,
+      orientation: r.orientation,
       render: (page, dpi, markups) => engine.printImage(t.info.id, page, dpi, markups),
       progress: prog,
     });
@@ -2009,6 +2006,7 @@ pagesEl.addEventListener("contextmenu", async (e) => {
     { sep: true },
     { label: "Rotate page right", run: () => mutate("Rotated", (t) => engine.rotatePages(t.info.id, [page], 90)) },
     { label: "Print…", keys: "Ctrl+P", run: () => printDoc() },
+    { label: "Print preview…", run: () => printDoc(true) },
   ], `Page ${page + 1}`);
 });
 // Hand tool: a click (not a drag) on a link follows it.
@@ -2300,6 +2298,7 @@ const commands: Command[] = [
   { id: "open", title: "Open files…", keys: "Ctrl+O", run: async () => openFiles(await pickFiles()) },
   { id: "save", title: "Save", keys: "Ctrl+S", run: () => save(false) },
   { id: "print", title: "Print…", keys: "Ctrl+P", run: () => printDoc() },
+  { id: "printPreview", title: "Print preview: see pages, paper, scale and markups before printing", keys: "Ctrl+Alt+P", run: () => printDoc(true) },
   { id: "checkUpdates", title: "Check for updates", run: () => checkForUpdates(status, true) },
   { id: "settings", title: "Settings: your name, units, tool colours and defaults…", keys: "Ctrl+,", run: () => void openSettings({ theme: { dark: () => document.documentElement.classList.contains("dark"), set: setTheme }, checkUpdates: () => checkForUpdates(status, true), status }) },
   { id: "saveAs", title: "Save as…", keys: "Ctrl+Shift+S", run: () => save(true) },

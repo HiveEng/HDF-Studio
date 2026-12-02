@@ -66,7 +66,7 @@ export async function openSettings(d: SettingsDeps) {
     el("div", { className: "set-grid" },
       field("Theme", select("theme", [["light", "Light"], ["dark", "Dark"]], d.theme.dark() ? "dark" : "light")),
       field("OCR language", select("ocr", OCR_LANGS, localStorage.getItem("hdfstudio.ocrLangs") || "eng")),
-      field("Print size", select("printFit", [["actual", "Actual size"], ["fit", "Fit to paper"]], print.fit ?? "actual")),
+      field("Print size", select("printFit", [["actual", "Actual size"], ["fit", "Fit to paper"], ["shrink", "Shrink oversized pages"]], print.fit ?? "actual")),
       field("Print quality", select("printDpi", [["150", "Draft (150 dpi)"], ["300", "Standard (300 dpi)"], ["600", "High (600 dpi)"]], print.dpi ?? "300")),
     ),
   );

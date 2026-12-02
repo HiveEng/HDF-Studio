@@ -10,7 +10,7 @@ import {
   FileSpreadsheet, Eraser, SquareDashed, ScanSearch, Shredder, Lock, LockOpen, File, FileDown, Workflow, ListChecks,
   MoveHorizontal, Maximize, PanelLeft, Search, ScanText, GitCompare, FolderSync, ClipboardCheck, Archive, Languages, Users, Printer, FormInput, WandSparkles, Sparkles, CloudDownload, CloudUpload, Accessibility, Images,
   Cloud, MessageSquareQuote, Spline, Pentagon, Ruler, RulerDimensionLine, DraftingCompass, Hash, Scaling, Crosshair, Waypoints, LandPlot, Settings, Split, Link, BookmarkPlus, Paperclip, Layers2,
-  Toolbox, SpellCheck, Magnet, ListOrdered, CalendarDays, LayoutDashboard, Tag,
+  Toolbox, SpellCheck, Eye, Magnet, ListOrdered, CalendarDays, LayoutDashboard, Tag,
 } from "lucide";
 
 export function icon(node: IconNode, size = 18): SVGElement {
@@ -30,6 +30,7 @@ export const TASKS: Task[] = [
         { cmd: "open", label: "Open", icon: FolderOpen, big: true },
         { cmd: "save", label: "Save", icon: Save, big: true },
         { cmd: "print", label: "Print", icon: Printer, big: true },
+        { cmd: "printPreview", label: "Print preview", icon: Eye, hint: "See how pages, paper, scale and markups will print (Ctrl+Alt+P)" },
         { cmd: "saveAs", label: "Save as", icon: SavePen },
         { cmd: "createPdf", label: "Create PDF", icon: FilePlus, hint: "From Word, Excel, images, HTML and more" },
         { cmd: "ocr", label: "OCR / Recognize text", icon: ScanText, hint: "Make scanned pages searchable and copyable (Ctrl+Shift+O)" },
