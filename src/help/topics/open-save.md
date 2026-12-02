@@ -2,7 +2,7 @@
 title: Opening, saving and printing
 section: Getting started
 order: 3
-keywords: open, save, save as, print, recent files, close, tabs, drag and drop, unsaved changes, create pdf, blank pdf, plot, paper size, 11x17, ARCH D
+keywords: open, save, save as, print, print preview, orientation, landscape, scale, recent files, close, tabs, drag and drop, unsaved changes, create pdf, blank pdf, plot, paper size, 11x17, ARCH D
 context: tab:home
 summary: Open files, keep your work, and print drawings at the right size.
 ---
@@ -44,12 +44,14 @@ Almost everything can be undone: markups, page changes, edits, OCR, flattening a
 
 ## Printing
 
-Click **Print** or press [[Ctrl+P]].
+Click **Print** or press [[Ctrl+P]]. To check the result first, click **Print preview** or press [[Ctrl+Alt+P]]. Both open the same window: the settings are on the left, and the right side shows each sheet exactly as it will print, including comments, stamps, signatures and filled form fields. Use the arrows (or Page Up / Page Down) to step through the sheets; the line underneath gives the paper, orientation and scale.
 
 ![The Print dialog](print.png "small")
 
 - **Pages:** all pages, the current page, the pages selected in the Pages panel, or a range such as `1-3, 7, 10-`, `odd` or `even`.
-- **Size:** *Actual size* prints each page at its true size, so a drawing prints to scale on paper that matches (for example 11x17 or ARCH D). *Fit to paper* shrinks or enlarges pages to fit.
+- **Size:** *Actual size* prints each page at its true size, so a drawing prints to scale on paper that matches (for example 11x17 or ARCH D). *Fit to paper* shrinks or enlarges pages to fit. *Shrink oversized pages* only reduces pages that are larger than the paper.
+- **Paper:** leave it on *Printer default*, or pick Letter, Legal, Tabloid (11x17), ARCH C, ARCH D, A4 or A3. If an actual-size page is bigger than the paper, the preview warns that its edges will be cut off.
+- **Orientation:** *Auto* turns the paper to match each page (landscape drawings print landscape), or force Portrait or Landscape.
 - **Include:** the document and its markups, or the document only (no comments or form fields).
 - **Quality:** Draft (150 dpi, faster), Standard (300 dpi) or High (600 dpi, for fine drawing detail).
 - After you click Print, Windows asks for the printer, paper, copies and colour.
