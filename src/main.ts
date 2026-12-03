@@ -32,6 +32,7 @@ import { printPages } from "./ui/print";
 import { showPrintDialog } from "./ui/printpreview";
 import { checkForUpdates } from "./ui/update";
 import { setupHelp } from "./ui/help";
+import { setupMiddlePan } from "./ui/middlepan";
 import { setupOrganize } from "./ui/organize";
 import { ribbonTable, shortcutTable, genText } from "./ui/helpgen";
 import type { WatchFs } from "./automation/watch";
@@ -1522,6 +1523,7 @@ function refreshPage(i: number) {
     }
   }
 }
+setupMiddlePan(viewer);
 const annot = setupAnnotate({
   engine,
   exportList: () => void exportMarkupList(),
