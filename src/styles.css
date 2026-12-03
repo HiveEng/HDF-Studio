@@ -178,7 +178,8 @@ main.no-sidebar #rail button.active::before { display: none; }
 
 .stage { position: relative; min-width: 0; min-height: 0; }
 #viewer { position: absolute; inset: 0; overflow: auto; background: var(--canvas); outline: none; }
-#pages { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px 20px 80px; }
+/* Grow with the widest page (never narrower than the view), so a zoomed page scrolls to both edges instead of spilling off the left. */
+#pages { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px 20px 80px; box-sizing: border-box; width: max-content; min-width: 100%; }
 .page { position: relative; background: #fff; box-shadow: 0 1px 3px rgba(13,13,13,.12), 0 6px 20px rgba(13,13,13,.10); flex: none; }
 .page canvas { width: 100%; height: 100%; display: block; }
 .page .hl { position: absolute; background: var(--hit); mix-blend-mode: multiply; pointer-events: none; }
