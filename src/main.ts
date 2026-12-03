@@ -1248,6 +1248,27 @@ async function createCertificate() {
 
 // ---------- Create & convert ----------
 const CREATE_EXT = ["pdf", "png", "jpg", "jpeg", "tif", "tiff", "bmp", "gif", "html", "htm", "txt", "epub", "xps", "cbz", "svg", "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp"];
+// ---------- Create PDF portfolio ----------
+async function createPortfolioFlow(initial: OpenedFile[] = []) {
+  const { openCreatePortfolio } = await import("./ui/portfoliocreate");
+  await engine.ready;
+  openCreatePortfolio({
+    initial: initial.map((f) => ({ name: f.name, data: f.data })),
+    pickFiles: async () => (await pickFiles(true, [])).map((f) => ({ name: f.name, data: f.data })),
+    pickCover: async () => (await pickFiles(false, ["pdf"]))[0] ?? null,
+    filesFromDrop: async (list) => await filesFromList(list),
+    create: async (files, title, cover) => {
+      status(`Creating portfolio of ${files.length} files…`);
+      const bytes = await engine.createPortfolio(files, { title, cover });
+      const name = `${title.replace(/[<>:"/\\|?*]+/g, "_")}.pdf`;
+      const info = await engine.open(bytes, name);
+      addTab(info, name, null, true);
+      buildView();
+      status(`Created ${name} with ${files.length} files. Save with Ctrl+S.`);
+    },
+  });
+}
+
 async function createPdf(files?: OpenedFile[]) {
   files ??= await pickFiles(true, CREATE_EXT);
   if (!files.length) return;
@@ -2477,6 +2498,7 @@ const commands: Command[] = [
   { id: "compare", title: "Compare files: find what changed between two versions…", keys: "Ctrl+Shift+C", run: () => compareFiles() },
   { id: "checkDoc", title: "Check document: PDF/A, accessibility and security…", run: () => checkDocumentFlow() },
   { id: "saveAsPdfa", title: "Save as PDF/A (archiving)…", run: () => saveAsPdfa() },
+  { id: "createPortfolio", title: "Create PDF portfolio: package files of any type in one PDF…", run: () => void createPortfolioFlow() },
   { id: "compress", title: "Reduce file size: compress and optimize the PDF…", run: () => void compressFlow() },
   { id: "fixProps", title: "Set title, language and tab order (accessibility)…", run: () => active && quickFixes(active) },
   { id: "watchFolders", title: "Watch folders: process PDFs dropped into a folder automatically…", run: () => openWatchPanel() },

@@ -151,7 +151,7 @@ export function listAttachments(doc: mupdf.PDFDocument): Attachment[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const MIME: Record<string, string> = { pdf: "application/pdf", txt: "text/plain", csv: "text/csv", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword", dwg: "image/vnd.dwg", dxf: "image/vnd.dxf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", zip: "application/zip", xml: "application/xml", json: "application/json" };
+export const MIME: Record<string, string> = { pdf: "application/pdf", txt: "text/plain", csv: "text/csv", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword", dwg: "image/vnd.dwg", dxf: "image/vnd.dxf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", zip: "application/zip", xml: "application/xml", json: "application/json" };
 
 export function addAttachment(doc: mupdf.PDFDocument, name: string, data: Uint8Array, description = "") {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
