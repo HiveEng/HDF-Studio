@@ -110,3 +110,27 @@ export function makeFormPdf(): Uint8Array {
   doc.getTrailer().get("Root").put("AcroForm", form);
   return new Uint8Array(doc.saveToBuffer("").asUint8Array());
 }
+
+/**
+ * A Word-style table: a blue header row and pale-blue banded rows, each cell its own
+ * filled rectangle meeting its neighbour on a fractional coordinate, with no borders.
+ */
+export function makeShadedTablePdf(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const font = doc.addSimpleFont(new mupdf.Font("Helvetica"));
+  const cols = [72.35, 180.6, 360.85, 540.1];
+  const rows: { y: number; h: number; fill?: string; text: string[] }[] = [
+    { y: 700.4, h: 24.3, fill: "0 0.67 0.93", text: ["Date", "Grantor", "Grantee"] },
+    { y: 676.1, h: 24.3, text: ["", "Site PID 25073602", ""] },
+    { y: 651.8, h: 24.3, fill: "0.89 0.97 1", text: ["November 27, 1973", "William P. Beed", "Roy W. Smith"] },
+    { y: 627.5, h: 24.3, text: ["September 24, 1980", "W. Roy Smith", "Peter Van de Wiel"] },
+    { y: 603.2, h: 24.3, fill: "0.89 0.97 1", text: ["October 28, 1988", "Peter Van de Weil", "Donald R. Rogers"] },
+  ];
+  const ops: string[] = [];
+  for (const r of rows) {
+    if (r.fill) for (let c = 0; c < 3; c++) ops.push(`${r.fill} rg ${cols[c]} ${r.y} ${cols[c + 1] - cols[c]} ${r.h} re f`);
+    r.text.forEach((t, c) => t && ops.push(`0 g BT /F1 9 Tf ${cols[c] + 8} ${r.y + 8} Td (${t}) Tj ET`));
+  }
+  doc.insertPage(-1, doc.addPage([0, 0, 612, 792], 0, { Font: { F1: font } }, ops.join("\n")));
+  return new Uint8Array(doc.saveToBuffer("compress").asUint8Array());
+}

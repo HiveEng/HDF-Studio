@@ -116,9 +116,12 @@ export class Engine {
   render(id: number, pageIndex: number, scale: number): RenderResult {
     const page = this.get(id).loadPage(pageIndex);
     try {
-      const pix = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, true, true);
+      // Render onto opaque white paper, as Adobe does. A transparent pixmap comes back
+      // premultiplied, but canvas ImageData expects straight alpha, so every
+      // anti-aliased edge (table cell shading, text) showed up as a dark seam.
+      const pix = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false, true);
       try {
-        return { width: pix.getWidth(), height: pix.getHeight(), pixels: new Uint8ClampedArray(pix.getPixels()) };
+        return { width: pix.getWidth(), height: pix.getHeight(), pixels: rgbToRgba(pix.getPixels()) };
       } finally {
         pix.destroy();
       }
@@ -1256,4 +1259,17 @@ function saveAndDestroy(doc: mupdf.PDFDocument, options = "garbage,compress"): U
     buf.destroy();
     doc.destroy();
   }
+}
+
+/** Opaque RGB pixels to the RGBA layout canvas ImageData wants. */
+export function rgbToRgba(rgb: Uint8ClampedArray | Uint8Array): Uint8ClampedArray {
+  const n = rgb.length / 3;
+  const out = new Uint8ClampedArray(n * 4);
+  for (let i = 0, j = 0; i < n * 3; i += 3, j += 4) {
+    out[j] = rgb[i];
+    out[j + 1] = rgb[i + 1];
+    out[j + 2] = rgb[i + 2];
+    out[j + 3] = 255;
+  }
+  return out;
 }
