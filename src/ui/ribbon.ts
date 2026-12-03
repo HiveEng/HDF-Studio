@@ -10,7 +10,7 @@ import {
   FileSpreadsheet, Eraser, SquareDashed, ScanSearch, Shredder, Lock, LockOpen, File, FileDown, Workflow, ListChecks,
   MoveHorizontal, Maximize, PanelLeft, Search, ScanText, GitCompare, FolderSync, ClipboardCheck, Archive, Languages, Users, Printer, FormInput, WandSparkles, Sparkles, CloudDownload, CloudUpload, Accessibility, Images,
   Cloud, MessageSquareQuote, Spline, Pentagon, Ruler, RulerDimensionLine, DraftingCompass, Hash, Scaling, Crosshair, Waypoints, LandPlot, Settings, Split, Link, BookmarkPlus, Paperclip, Layers2,
-  Toolbox, SpellCheck, Eye, Magnet, ListOrdered, CalendarDays, LayoutDashboard, Tag,
+  Toolbox, SpellCheck, Eye, Magnet, ListOrdered, CalendarDays, LayoutDashboard, Tag, FileArchive,
 } from "lucide";
 
 export function icon(node: IconNode, size = 18): SVGElement {
@@ -32,6 +32,7 @@ export const TASKS: Task[] = [
         { cmd: "print", label: "Print", icon: Printer, big: true },
         { cmd: "printPreview", label: "Print preview", icon: Eye, hint: "See how pages, paper, scale and markups will print (Ctrl+Alt+P)" },
         { cmd: "saveAs", label: "Save as", icon: SavePen },
+        { cmd: "compress", label: "Reduce size", icon: FileArchive, hint: "Compress and optimize: shrink pictures, remove unused data, see the size before and after" },
         { cmd: "createPdf", label: "Create PDF", icon: FilePlus, hint: "From Word, Excel, images, HTML and more" },
         { cmd: "ocr", label: "OCR / Recognize text", icon: ScanText, hint: "Make scanned pages searchable and copyable (Ctrl+Shift+O)" },
       ] },
@@ -239,6 +240,9 @@ export const TASKS: Task[] = [
       { label: "Scans", items: [
         { cmd: "ocr", label: "Recognize text", icon: ScanText, big: true, hint: "OCR: make scanned pages searchable and copyable" },
         { cmd: "cleanScans", label: "Clean up", icon: Sparkles, hint: "Straighten, remove specks, delete blank pages" },
+      ] },
+      { label: "Optimize", items: [
+        { cmd: "compress", label: "Reduce file size", icon: FileArchive, big: true, hint: "Compress and optimize: shrink pictures, remove unused data, see the size before and after" },
       ] },
       { label: "Archive", items: [
         { cmd: "saveAsPdfa", label: "PDF/A", icon: Archive, big: true, hint: "For long-term archiving (needs Ghostscript)" },

@@ -2254,6 +2254,43 @@ async function quickFixes(t: Tab) {
   renderTabs();
   status("Title, language, title display and tab order set. Ctrl+Z to undo.");
 }
+/** Reduce file size: presets with a live before/after size, then a smaller copy or use it in place. */
+async function compressFlow() {
+  if (!active) return;
+  const t = active;
+  const { openCompressDialog } = await import("./ui/compress");
+  const { formatBytes } = await import("./engine/compress");
+  let last: { data: Uint8Array; before: number; after: number } | null = null;
+  openCompressDialog({
+    name: t.name,
+    run: async (o) => {
+      const r = await engine.compress(t.info.id, o);
+      last = r;
+      return r;
+    },
+    saveCopy: async () => {
+      if (!last) return false;
+      const r = last;
+      const p = await saveFile(r.data.slice(), t.name.replace(/\.pdf$/i, "") + " (smaller).pdf", null, true);
+      if (isTauri && !p) return false;
+      if (p) remember(p);
+      status(`Saved a smaller copy${p ? ` as ${baseName(p)}` : ""}: ${formatBytes(r.before)} → ${formatBytes(r.after)}.`);
+      return true;
+    },
+    apply: async () => {
+      if (!last) return;
+      const r = last;
+      t.info = await engine.applyCompressed(t.info.id, r.data.slice());
+      for (const o of ["objstms", "compress-fonts", "compress-images"]) if (!t.saveExtra.includes(o)) t.saveExtra.push(o);
+      t.dirty = true;
+      t.hits = [];
+      if (t === active) buildView();
+      renderTabs();
+      status(`Reduced to ${formatBytes(r.after)} (was ${formatBytes(r.before)}). Save (Ctrl+S) to overwrite the file, or Ctrl+Z to undo.`);
+    },
+  });
+}
+
 async function saveAsPdfa() {
   if (!active) return;
   const t = active;
@@ -2418,6 +2455,7 @@ const commands: Command[] = [
   { id: "compare", title: "Compare files: find what changed between two versions…", keys: "Ctrl+Shift+C", run: () => compareFiles() },
   { id: "checkDoc", title: "Check document: PDF/A, accessibility and security…", run: () => checkDocumentFlow() },
   { id: "saveAsPdfa", title: "Save as PDF/A (archiving)…", run: () => saveAsPdfa() },
+  { id: "compress", title: "Reduce file size: compress and optimize the PDF…", run: () => void compressFlow() },
   { id: "fixProps", title: "Set title, language and tab order (accessibility)…", run: () => active && quickFixes(active) },
   { id: "watchFolders", title: "Watch folders: process PDFs dropped into a folder automatically…", run: () => openWatchPanel() },
   { id: "palette", title: "Show all commands", keys: "Ctrl+K", run: () => openPalette() },

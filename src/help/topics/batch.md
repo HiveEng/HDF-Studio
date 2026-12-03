@@ -57,7 +57,7 @@ To run a recipe on just the open document, use **Run on this file**.
 | Set or scrub metadata | `metadata title="My title" author="Me"` |
 | Password-protect / remove password | `protect ownerPassword=… allowPrint=true` / `unprotect password=…` |
 | Flatten | `flatten` |
-| Compress | `compress level=max` |
+| Reduce file size | `compress preset=balanced` (`lossless`, `high`, `balanced` or `small`; see [Reducing file size](#reduce-size)) |
 | Split | `split every=1` |
 | Redact | `redact pattern=email` (also phone, ssn, card, date, money, or text and regex) |
 | Remove hidden data | `sanitize removeComments=false` |

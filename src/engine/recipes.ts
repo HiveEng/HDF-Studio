@@ -6,6 +6,7 @@ import { parseRanges } from "./ranges";
 import { cleanScans } from "./scanclean";
 import { stampText, type Position } from "./stamp";
 import { safeName } from "./util";
+import { optimizeDocument, type CompressPreset } from "./compress";
 import { markMatches, applyRedactions, sanitize, protectionOptions, REDACT_PATTERNS } from "./redact";
 
 export type Step =
@@ -18,7 +19,8 @@ export type Step =
   | { op: "protect"; userPassword?: string; ownerPassword: string; allowPrint?: boolean; allowCopy?: boolean; allowEdit?: boolean }
   | { op: "unprotect"; password?: string }
   | { op: "flatten" }
-  | { op: "compress"; level?: "fast" | "max" }
+  /** Reduce file size. preset=lossless|high|balanced|small (pictures to 225/150/96 dpi); level=max is the old lossless step. */
+  | { op: "compress"; level?: "fast" | "max"; preset?: CompressPreset; dpi?: number; quality?: number; removeMetadata?: boolean }
   | { op: "split"; every?: number; bookmarks?: boolean }
   | { op: "redact"; text?: string; regex?: string; pattern?: string; caseSensitive?: boolean; images?: "pixels" | "remove" | "none" }
   | { op: "sanitize"; removeComments?: boolean }
@@ -51,7 +53,7 @@ export const STEP_LABELS: Record<Step["op"], string> = {
   protect: "Password-protect (AES-256)",
   unprotect: "Remove password protection",
   flatten: "Flatten annotations and form fields",
-  compress: "Compress",
+  compress: "Reduce file size (preset=lossless, high, balanced or small)",
   split: "Split into several files",
   redact: "Find and permanently redact (text, regex or pattern: email, phone, ssn, card, date, money)",
   sanitize: "Remove hidden data (metadata, JavaScript, attachments)",
@@ -66,7 +68,8 @@ export const BUILTIN_RECIPES: Recipe[] = [
   { name: "Bates number (bottom right)", steps: [{ op: "stamp", text: "{bates}", position: "bottom-right", batesPrefix: "ABC", batesDigits: 6, batesStart: 1 }] },
   { name: "Watermark DRAFT", steps: [{ op: "stamp", text: "DRAFT", position: "diagonal" }] },
   { name: "Watermark CONFIDENTIAL", steps: [{ op: "stamp", text: "CONFIDENTIAL", position: "diagonal", fontSize: 54 }] },
-  { name: "Compress (max)", steps: [{ op: "compress", level: "max" }] },
+  { name: "Reduce file size (pictures to 150 dpi)", steps: [{ op: "compress", preset: "balanced" }] },
+  { name: "Reduce file size (lossless)", steps: [{ op: "compress", preset: "lossless" }] },
   { name: "Scrub metadata", steps: [{ op: "metadata", scrub: true }] },
   { name: "Flatten forms and comments", steps: [{ op: "flatten" }] },
   { name: "Remove first page", steps: [{ op: "delete", pages: "1" }] },
@@ -157,7 +160,9 @@ export function runRecipe(input: Uint8Array, fileName: string, recipe: Recipe, c
         doc.bake(true, true);
         break;
       case "compress":
-        saveOpts.push(step.level === "max" ? "garbage=deduplicate" : "garbage=compact", "compress-fonts", "compress-images", "clean");
+        if (step.preset && !["lossless", "high", "balanced", "small"].includes(step.preset)) throw new Error(`Unknown compress preset "${step.preset}" (use lossless, high, balanced or small)`);
+        if (step.preset || step.removeMetadata) optimizeDocument(doc, { preset: step.preset ?? "lossless", dpi: step.dpi, quality: step.quality, removeMetadata: step.removeMetadata });
+        saveOpts.push("objstms", step.level === "fast" ? "garbage=compact" : "garbage=deduplicate", "compress-fonts", "compress-images", "clean");
         saveOpts = saveOpts.filter((o) => o !== "garbage");
         break;
       case "split":
@@ -269,7 +274,7 @@ export const STEP_EXAMPLES: Record<Step["op"], string> = {
   protect: "protect ownerPassword=change-me userPassword= allowPrint=true allowCopy=false",
   unprotect: "unprotect password=",
   flatten: "flatten",
-  compress: "compress level=max",
+  compress: "compress preset=balanced",
   split: "split every=1",
   redact: "redact pattern=email",
   sanitize: "sanitize removeComments=false",
