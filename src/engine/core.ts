@@ -1,6 +1,6 @@
 // Engine core: thin, UI-agnostic wrapper over MuPDF (mupdf.js, AGPL-3.0).
 // Runs in a Web Worker in the app and directly in Node for the CLI and tests.
-import { readPortfolio, type Portfolio } from "./portfolio";
+import { readPortfolio, createPortfolio, type Portfolio, type PortfolioInput, type CreatePortfolioOptions } from "./portfolio";
 import * as scale from "./scale";
 import * as overlay from "./overlay";
 import * as nav from "./navigation";
@@ -1025,6 +1025,10 @@ export class Engine {
   }
   deleteAttachment(id: number, name: string): void {
     this.op(id, "Remove attachment", () => nav.deleteAttachment(this.pdf(id), name));
+  }
+  /** Build a new PDF portfolio from files (returns its bytes). */
+  createPortfolio(files: PortfolioInput[], o: CreatePortfolioOptions): Uint8Array {
+    return createPortfolio(files, o);
   }
   /** Collection (PDF portfolio) contents, or null for an ordinary PDF. */
   portfolio(id: number): Portfolio | null {

@@ -10,7 +10,7 @@ import {
   FileSpreadsheet, Eraser, SquareDashed, ScanSearch, Shredder, Lock, LockOpen, File, FileDown, Workflow, ListChecks,
   MoveHorizontal, Maximize, PanelLeft, Search, ScanText, GitCompare, FolderSync, ClipboardCheck, Archive, Languages, Users, Printer, FormInput, WandSparkles, Sparkles, CloudDownload, CloudUpload, Accessibility, Images,
   Cloud, MessageSquareQuote, Spline, Pentagon, Ruler, RulerDimensionLine, DraftingCompass, Hash, Scaling, Crosshair, Waypoints, LandPlot, Settings, Split, Link, BookmarkPlus, Paperclip, Layers2,
-  Toolbox, SpellCheck, Eye, Magnet, ListOrdered, CalendarDays, LayoutDashboard, Tag, FileArchive,
+  Toolbox, SpellCheck, Eye, Magnet, ListOrdered, CalendarDays, LayoutDashboard, Tag, FileArchive, FolderArchive,
 } from "lucide";
 
 export function icon(node: IconNode, size = 18): SVGElement {
@@ -34,6 +34,7 @@ export const TASKS: Task[] = [
         { cmd: "saveAs", label: "Save as", icon: SavePen },
         { cmd: "compress", label: "Reduce size", icon: FileArchive, hint: "Compress and optimize: shrink pictures, remove unused data, see the size before and after" },
         { cmd: "createPdf", label: "Create PDF", icon: FilePlus, hint: "From Word, Excel, images, HTML and more" },
+        { cmd: "createPortfolio", label: "PDF portfolio", icon: FolderArchive, hint: "Package files of any type in one PDF that opens as a file list" },
         { cmd: "ocr", label: "OCR / Recognize text", icon: ScanText, hint: "Make scanned pages searchable and copyable (Ctrl+Shift+O)" },
       ] },
       { label: "Microsoft 365", items: [
@@ -236,6 +237,7 @@ export const TASKS: Task[] = [
         { cmd: "createPdf", label: "From files", icon: FilePlus, big: true, hint: "Word, Excel, PowerPoint, images, HTML, text" },
         { cmd: "newBlank", label: "Blank PDF", icon: File, big: true },
         { cmd: "mergeFiles", label: "Combine files", icon: Merge, big: true },
+        { cmd: "createPortfolio", label: "PDF portfolio", icon: FolderArchive, big: true, hint: "Package files of any type (PDF, Office, CAD, photos) in one PDF that opens as a file list" },
       ] },
       { label: "Scans", items: [
         { cmd: "ocr", label: "Recognize text", icon: ScanText, big: true, hint: "OCR: make scanned pages searchable and copyable" },
@@ -268,7 +270,7 @@ export const TASKS: Task[] = [
 ];
 
 /** Commands that work without an open document. */
-export const NO_DOC = new Set(["open", "openCloud", "createPdf", "mergeFiles", "newBlank", "batch", "watchFolders", "compare", "settings", "showChest", "toggleSnap"]);
+export const NO_DOC = new Set(["open", "openCloud", "createPdf", "createPortfolio", "mergeFiles", "newBlank", "batch", "watchFolders", "compare", "settings", "showChest", "toggleSnap"]);
 
 /** The ribbon task a command lives on (Home only if nowhere else), for labels in the palette. */
 export function taskOf(cmd: string) {

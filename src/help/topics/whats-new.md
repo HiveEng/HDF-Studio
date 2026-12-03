@@ -13,6 +13,7 @@ summary: Recent improvements to {{app}}.
 
 ## Recent improvements
 
+- **PDF portfolios:** portfolios (like an Outlook email saved as PDF) open to their list of files instead of the "open in Acrobat" cover, and **Convert › PDF portfolio** makes your own from files of any type, with folders and a cover page. See [Creating and exporting](#convert/pdf-portfolios).
 - **Reduce file size** (Home › Reduce size): shrink oversized pictures, remove unused data and see the size before and after, then save a smaller copy or use it in place. See [Reducing file size](#reduce-size).
 - **Organize pages** ([[Ctrl+Shift+P]]): see the whole document as a page grid, drag pages to reorder, and drag PDFs or images from File Explorer straight into the gap where they belong. See [Organizing pages](#organize/organize-pages-view).
 - **More page tools, like Acrobat:** a **+** between pages to insert or split there, **split markers** that save several files at once, **two documents side by side** to drag pages between, **drag pages out** to a new document, **Replace pages**, and **page labels** (i, ii, A-1…). See [Organizing pages](#organize/more-in-organize-pages).

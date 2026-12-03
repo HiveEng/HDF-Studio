@@ -2,6 +2,7 @@
 // Outlook's "Save as PDF" of an email thread makes these. Here we read the collection's columns,
 // folders and per-file values so the app can show the files instead of the "open in Acrobat" cover.
 import * as mupdf from "mupdf";
+import { MIME } from "./navigation";
 
 export interface PortfolioField {
   key: string;
@@ -171,4 +172,195 @@ export function readAttachments(doc: mupdf.PDFDocument, fields: PortfolioField[]
     }
     return { key, name, folder, size, modified, created, description, pdf, values };
   });
+}
+
+// ---------- Creating a portfolio ----------
+
+export interface PortfolioInput {
+  name: string;
+  data: Uint8Array;
+  /** Folder path inside the portfolio ("Drawings/Structural"), or "" for the top level. */
+  folder?: string;
+  description?: string;
+  /** Last-modified time of the original file (ms since 1970), if known. */
+  modified?: number;
+}
+export interface CreatePortfolioOptions {
+  title: string;
+  /** A PDF whose pages become the cover. Without one, a cover page listing the files is made. */
+  cover?: Uint8Array | null;
+}
+
+const pdfDateOf = (t: Date) =>
+  `D:${t.getUTCFullYear()}${[t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds()].map((n) => String(n).padStart(2, "0")).join("")}Z`;
+
+/** Text for a WinAnsi literal string: escape, and swap characters Helvetica can't show. */
+const lit = (s: string) =>
+  "(" + s.normalize("NFC").replace(/[^\x20-\x7e\xa0-\xff]/g, "?").replace(/[\\()]/g, "\\$&") + ")";
+
+function coverPage(doc: mupdf.PDFDocument, title: string, files: PortfolioInput[]) {
+  const W = 612, H = 792;
+  const font = doc.addSimpleFont(new mupdf.Font("Helvetica"), "Latin");
+  const bold = doc.addSimpleFont(new mupdf.Font("Helvetica-Bold"), "Latin");
+  const fit = (s: string, max: number) => (s.length > max ? s.slice(0, max - 3) + "..." : s);
+  const ops: string[] = [];
+  // Title band
+  ops.push("0.02 0.78 0.95 rg 0 742 612 50 re f");
+  ops.push(`BT /F2 20 Tf 0.05 0.05 0.05 rg 54 760 Td ${lit(fit(title, 48))} Tj ET`);
+  ops.push(`BT /F1 11 Tf 0.35 0.35 0.35 rg 54 712 Td ${lit(`PDF portfolio of ${files.length} file${files.length === 1 ? "" : "s"}`)} Tj ET`);
+  ops.push(`BT /F1 9 Tf 0.45 0.45 0.45 rg 54 696 Td ${lit("Open the attached files in the file list (HDS or Adobe Acrobat), or the Attachments panel of other viewers.")} Tj ET`);
+  let y = 664;
+  const max = 44;
+  let lastFolder: string | null = null;
+  let shown = 0;
+  for (const f of files) {
+    if (shown >= max || y < 70) break;
+    const folder = f.folder?.trim() ?? "";
+    if (folder !== lastFolder && folder) {
+      ops.push(`BT /F2 10 Tf 0.1 0.1 0.1 rg 54 ${y} Td ${lit(fit(folder, 80))} Tj ET`);
+      y -= 15;
+    }
+    lastFolder = folder;
+    ops.push(`BT /F1 10 Tf 0.1 0.1 0.1 rg ${folder ? 70 : 54} ${y} Td ${lit(fit(f.name, folder ? 78 : 82))} Tj ET`);
+    ops.push(`BT /F1 9 Tf 0.45 0.45 0.45 rg 500 ${y} Td ${lit(sizeText(f.data.length))} Tj ET`);
+    y -= 14;
+    shown++;
+  }
+  if (shown < files.length) ops.push(`BT /F1 10 Tf 0.45 0.45 0.45 rg 54 ${y - 4} Td ${lit(`... and ${files.length - shown} more`)} Tj ET`);
+  doc.insertPage(-1, doc.addPage([0, 0, W, H], 0, { Font: { F1: font, F2: bold } }, ops.join("\n")));
+}
+const sizeText = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+
+/**
+ * Build a PDF portfolio (collection) that Acrobat and HDS open as a file list: a cover page, the files embedded
+ * in order, optional folders (Acrobat 9+ folder structure), and Name/Description/Modified/Size columns.
+ */
+export function createPortfolio(files: PortfolioInput[], o: CreatePortfolioOptions): Uint8Array {
+  if (!files.length) throw new Error("Add at least one file");
+  let doc: mupdf.PDFDocument;
+  if (o.cover) {
+    const d = mupdf.Document.openDocument(o.cover, "application/pdf").asPDF();
+    if (!d || d.needsPassword()) throw new Error("The cover must be a PDF without a password");
+    doc = d;
+    doc.getTrailer().get("Root").delete("Collection");
+    const names = doc.getTrailer().get("Root").get("Names");
+    if (names.isDictionary()) names.delete("EmbeddedFiles"); // start the file list clean
+  } else {
+    doc = new mupdf.PDFDocument();
+    coverPage(doc, o.title, files);
+  }
+  const root = doc.getTrailer().get("Root");
+  const now = new Date();
+
+  // Folders: one per distinct path, children linked by Child/Next.
+  type F = { id: number; obj: mupdf.PDFObject; kids: Map<string, F>; last: mupdf.PDFObject | null };
+  const usesFolders = files.some((f) => f.folder?.trim());
+  let nextId = 1;
+  const mkFolder = (name: string, parent: F | null): F => {
+    const obj = doc.addObject(doc.newDictionary());
+    obj.put("Type", doc.newName("Folder"));
+    obj.put("ID", doc.newInteger(parent ? nextId++ : 0));
+    obj.put("Name", doc.newString(name));
+    obj.put("CreationDate", doc.newString(pdfDateOf(now)));
+    obj.put("ModDate", doc.newString(pdfDateOf(now)));
+    const f: F = { id: obj.get("ID").asNumber(), obj, kids: new Map(), last: null };
+    if (parent) {
+      obj.put("Parent", parent.obj);
+      if (parent.last) parent.last.put("Next", obj);
+      else parent.obj.put("Child", obj);
+      parent.last = obj;
+    }
+    return f;
+  };
+  const top = usesFolders ? mkFolder(o.title || "Portfolio", null) : null;
+  const folderFor = (path: string): F | null => {
+    if (!top) return null;
+    let cur = top;
+    for (const part of path.split(/[\\/]/).map((s) => s.trim()).filter(Boolean)) {
+      const key = part.toLowerCase();
+      let k = cur.kids.get(key);
+      if (!k) cur.kids.set(key, (k = mkFolder(part, cur)));
+      cur = k;
+    }
+    return cur;
+  };
+
+  const used = new Set<string>();
+  files.forEach((f, i) => {
+    const folder = folderFor(f.folder ?? "");
+    const prefix = folder && folder !== top ? `<${folder.id}>` : "";
+    let name = f.name.split(/[\\/]/).pop() || `File ${i + 1}`;
+    for (let n = 2; used.has((prefix + name).toLowerCase()); n++) name = f.name.replace(/(\.[^.]*)?$/, ` (${n})$1`);
+    used.add((prefix + name).toLowerCase());
+    const ext = name.split(".").pop()?.toLowerCase() ?? "";
+    const mod = new Date(f.modified ?? now.getTime());
+
+    const params = doc.newDictionary();
+    params.put("Size", doc.newInteger(f.data.length));
+    params.put("CreationDate", doc.newString(pdfDateOf(now)));
+    params.put("ModDate", doc.newString(pdfDateOf(mod)));
+    const sd = doc.newDictionary();
+    sd.put("Type", doc.newName("EmbeddedFile"));
+    sd.put("Subtype", doc.newName(MIME[ext] ?? "application/octet-stream"));
+    sd.put("Params", params);
+    const ef = doc.newDictionary();
+    const stream = doc.addStream(f.data, sd);
+    ef.put("F", stream);
+    ef.put("UF", stream);
+    const spec = doc.newDictionary();
+    spec.put("Type", doc.newName("Filespec"));
+    spec.put("F", doc.newString(name));
+    spec.put("UF", doc.newString(name));
+    spec.put("EF", ef);
+    if (f.description) spec.put("Desc", doc.newString(f.description));
+    const ci = doc.newDictionary();
+    ci.put("Type", doc.newName("CollectionItem"));
+    ci.put("Order", doc.newInteger(i + 1));
+    spec.put("CI", ci);
+    doc.insertEmbeddedFile(prefix + name, doc.addObject(spec));
+  });
+
+  const field = (name: string, sub: string, order: number, visible = true) => {
+    const fd = doc.newDictionary();
+    fd.put("Type", doc.newName("CollectionField"));
+    fd.put("Subtype", doc.newName(sub));
+    fd.put("N", doc.newString(name));
+    fd.put("O", doc.newInteger(order));
+    fd.put("V", doc.newBoolean(visible));
+    return fd;
+  };
+  const schema = doc.newDictionary();
+  schema.put("Type", doc.newName("CollectionSchema"));
+  schema.put("FileName", field("Name", "F", 0));
+  schema.put("Description", field("Description", "Desc", 1));
+  schema.put("Modified", field("Modified", "ModDate", 2));
+  schema.put("Size", field("Size", "Size", 3));
+  schema.put("Order", field("Order", "N", 4, false));
+  const sort = doc.newDictionary();
+  sort.put("Type", doc.newName("CollectionSort"));
+  sort.put("S", doc.newName("Order"));
+  sort.put("A", doc.newBoolean(true));
+  const coll = doc.newDictionary();
+  coll.put("Type", doc.newName("Collection"));
+  coll.put("Schema", schema);
+  coll.put("Sort", sort);
+  coll.put("View", doc.newName("D"));
+  if (top) {
+    const free = doc.newArray();
+    free.push(doc.newInteger(nextId));
+    free.push(doc.newInteger(2147483647));
+    top.obj.put("Free", free);
+    coll.put("Folders", top.obj);
+    // Folders are an Adobe extension to PDF 1.7 (Acrobat 9 and later).
+    const adbe = doc.newDictionary();
+    adbe.put("BaseVersion", doc.newName("1.7"));
+    adbe.put("ExtensionLevel", doc.newInteger(3));
+    const ext = doc.newDictionary();
+    ext.put("ADBE", adbe);
+    root.put("Extensions", ext);
+  }
+  root.put("Collection", coll);
+  root.put("PageMode", doc.newName("UseAttachments")); // other viewers open their attachments panel
+  if (o.title) doc.setMetaData("info:Title", o.title);
+  return new Uint8Array(doc.saveToBuffer("garbage,compress").asUint8Array());
 }

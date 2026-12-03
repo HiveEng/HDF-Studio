@@ -840,3 +840,27 @@ body.designing .page .field { display: none; }
 .pf-act { width: 1%; text-align: right; white-space: nowrap; }
 .pf-act button { padding: 3px 10px; margin-left: 4px; }
 .pf-table tbody tr:not(:hover):not(:focus-within) .pf-act button { opacity: .55; }
+
+/* Create PDF portfolio dialog */
+.modal.pfc { width: min(820px, 95vw); max-height: 90vh; }
+.modal.pfc.drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
+.pfc-intro { margin: -4px 0 2px; font-size: 13px; }
+.pfc-tools { display: flex; align-items: center; gap: 10px; }
+.pfc-tools button { display: inline-flex; align-items: center; gap: 4px; }
+.pfc-list { overflow: auto; min-height: 120px; max-height: 46vh; border: 1px solid var(--border); border-radius: 8px; }
+.pfc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pfc-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 6px 8px; background: var(--panel-2); border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+.pfc-table td { padding: 4px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.pfc-table tbody tr:last-child td { border-bottom: none; }
+.pfc-table tbody tr:hover { background: var(--hover); }
+.pfc-table input { width: 100%; box-sizing: border-box; padding: 4px 7px !important; }
+.pfc-n { width: 1%; color: var(--muted); text-align: right; }
+.pfc-name { cursor: grab; }
+.pfc-name span:not(.pfc-grip) { overflow-wrap: anywhere; }
+.pfc-name small { display: block; margin-left: 18px; }
+.pfc-grip { color: var(--muted); margin-right: 6px; }
+.pfc-act { width: 1%; white-space: nowrap; }
+.pfc-act .icon-btn { width: 26px; height: 26px; display: inline-grid; place-items: center; padding: 0; }
+.pfc-empty { padding: 36px 16px !important; text-align: center; color: var(--muted); }
+.pfc-err { color: var(--danger); font-size: 13px; min-height: 0; }
+.pfc-err:empty { display: none; }
