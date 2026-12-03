@@ -27,6 +27,7 @@ import * as cmp from "./compare";
 import * as check from "./check";
 import { srgbIcc } from "./icc";
 import * as convert from "./convert";
+import * as compress from "./compress";
 export { safeName };
 
 export interface OutlineNode {
@@ -801,6 +802,30 @@ export class Engine {
 
   clearFieldSignature(id: number, pageIndex: number, field: string, rect: number[]): number {
     return this.op(id, "Remove signature", () => forms.clearFieldSignature(this.pdf(id), pageIndex, field, rect));
+  }
+
+  // ---------- Reduce file size ----------
+
+  /**
+   * Optimized copy of the document's current state. `before` is the file as opened when nothing has
+   * changed since, otherwise what a normal save would write. The open document is left as it is.
+   */
+  compress(id: number, o: compress.CompressOptions): compress.CompressReport & { data: Uint8Array; signed: boolean } {
+    const doc = this.pdf(id);
+    const untouched = !doc.canUndo() && !doc.canRedo() && !this.checkpoints.undo.get(id)?.length;
+    const raw = this.save(id, "");
+    const before = untouched ? this.originals.get(id)!.length : this.save(id, "garbage,compress").length;
+    const { data, report } = compress.compressPdf(raw, o, this.passwords.get(id));
+    return { ...report, before, after: data.length, data, signed: this.hasSignatures(id) };
+  }
+
+  /** Make an optimized copy (from compress) the open document; Undo brings the original back. */
+  applyCompressed(id: number, data: Uint8Array): DocInfo {
+    const raw = this.save(id, "");
+    this.pushCheckpoint(id, raw, "undo");
+    this.checkpoints.redo.delete(id);
+    this.swapIn(id, data);
+    return this.info(id);
   }
 
   // ---------- Digital signatures ----------

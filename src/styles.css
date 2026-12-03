@@ -786,3 +786,28 @@ body.designing .page .field { display: none; }
 .printpv .pv-info { text-align: center; font-size: 12px; }
 .printpv .pv-info.warn { color: var(--danger); }
 @media (max-width: 720px) { .modal.printpv { height: 92vh; } .printpv .pv-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } }
+
+/* Reduce file size */
+.modal.compress { width: min(500px, 94vw); }
+.compress .cz-name { margin-top: -8px; overflow-wrap: anywhere; }
+.compress .cz-presets { display: grid; gap: 6px; }
+.modal .cz-preset { flex-direction: row; align-items: flex-start; gap: 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.modal .cz-preset:hover { background: var(--hover); }
+.modal .cz-preset.on { border-color: var(--hive-lime); background: var(--accent-soft); }
+.modal .cz-preset input { margin: 3px 0 0; }
+.modal .cz-preset span { display: flex; flex-direction: column; gap: 2px; }
+.modal .cz-check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+.modal .cz-check input { margin: 0; }
+.compress .cz-result { min-height: 86px; padding: 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+.compress .cz-sizes { display: flex; align-items: center; gap: 14px; }
+.compress .cz-size { display: flex; flex-direction: column; }
+.compress .cz-size small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.compress .cz-size b { font-size: 20px; font-weight: 600; }
+.compress .cz-size.after b { color: var(--accent); }
+.compress .cz-arrow { color: var(--muted); font-size: 18px; }
+.compress .cz-bar { height: 8px; border-radius: 8px; background: var(--hover); overflow: hidden; }
+.compress .cz-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--hive-lime), var(--hive-cyan)); border-radius: 8px; transition: width .25s; }
+.compress .cz-line { font-size: 13px; }
+.compress .cz-working { color: var(--muted); }
+.compress .cz-error { color: var(--danger); }
+.compress .cz-warn { font-size: 12.5px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--hive-yellow) 18%, transparent); border: 1px solid color-mix(in srgb, var(--hive-yellow) 55%, transparent); }

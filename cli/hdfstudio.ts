@@ -78,6 +78,8 @@ Usage:
                                                     List comments with replies and status; merge reviewers' copies
   hds tag <files|folders...> [--lang en-US] [--retag] [-o dir]
                                                     Tag for accessibility (headings, lists, tables, images)
+  hds compress <files|folders...> [--preset lossless|high|balanced|small] [--dpi N] [--quality 1-100] [--strip-metadata] [-o dir]
+                                                    Reduce file size (default balanced: pictures to 150 dpi)
   hds check <files|folders...> [--json]           PDF/A, accessibility and security check (exit 1 on errors)
   hds pdfa <files|folders...> [-o dir]            Convert to PDF/A-2b for archiving (needs Ghostscript)
   hds review-server [--port 8787] [--data ./reviews] [--token code]
@@ -102,7 +104,7 @@ type Args = { _: string[]; flags: Record<string, string | boolean>; steps: strin
 function parseArgs(argv: string[]): Args {
   const a: Args = { _: [], flags: {}, steps: [] };
   const alias: Record<string, string> = { o: "out", r: "recursive", q: "quiet", h: "help" };
-  const bools = new Set(["retag", "recursive", "quiet", "help", "csv", "bookmarks", "dry-run", "continue-bates", "flatten", "each", "all", "json", "text-only", "keep"]);
+  const bools = new Set(["retag", "recursive", "quiet", "help", "csv", "bookmarks", "dry-run", "continue-bates", "flatten", "each", "all", "json", "text-only", "keep", "strip-metadata"]);
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
     if (t.startsWith("-") && t !== "-") {
@@ -538,6 +540,35 @@ export async function main(argv: string[]): Promise<number> {
           console.error(`✗ ${f}: ${(err as Error).message}`);
         }
       }
+      return failed ? 1 : 0;
+    }
+    case "compress": {
+      const files = collect(rest, recursive);
+      if (!files.length) throw new Error("usage: hds compress <files|folders...> [--preset balanced] [-o dir]");
+      const { compressPdf, formatBytes, PRESETS } = await import("../src/engine/compress");
+      const preset = ((args.flags.preset as string) ?? "balanced") as keyof typeof PRESETS;
+      if (!(preset in PRESETS)) throw new Error(`unknown preset "${preset}" (use ${Object.keys(PRESETS).join(", ")})`);
+      const num = (k: string) => (args.flags[k] !== undefined ? Number(args.flags[k]) : undefined);
+      let failed = 0, before = 0, after = 0;
+      for (const f of files) {
+        try {
+          const src = readFileSync(f);
+          const { data, report } = compressPdf(src, { preset, dpi: num("dpi"), quality: num("quality"), removeMetadata: !!args.flags["strip-metadata"] }, args.flags.password as string | undefined);
+          const dir = (args.flags.out as string) ?? join(dirname(f), "hdfstudio-out");
+          mkdirSync(dir, { recursive: true });
+          const target = join(dir, basename(f));
+          if (resolve(target) === resolve(f)) throw new Error("output would overwrite the input; use -o");
+          writeFileSync(target, data);
+          before += report.before;
+          after += report.after;
+          const pct = Math.round((1 - report.after / report.before) * 100);
+          log(`✓ ${f}: ${formatBytes(report.before)} -> ${formatBytes(report.after)} (${pct}% smaller${report.images ? `, ${report.images} pictures reduced` : ""}) -> ${target}`);
+        } catch (err) {
+          failed++;
+          console.error(`✗ ${f}: ${(err as Error).message}`);
+        }
+      }
+      if (files.length > 1) log(`Total: ${formatBytes(before)} -> ${formatBytes(after)}`);
       return failed ? 1 : 0;
     }
     case "check": {
