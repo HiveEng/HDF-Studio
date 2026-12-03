@@ -263,6 +263,31 @@ async fn graph_fetch(request: tauri::ipc::Request<'_>) -> Result<tauri::ipc::Res
     .map_err(|e| e.to_string())?
 }
 
+/// Extensions that run code when opened. Embedded files with these are saved, never launched.
+const RUNNABLE: &[&str] = &[
+    "exe", "com", "bat", "cmd", "pif", "scr", "msi", "msp", "msc", "cpl", "dll", "sys", "lnk", "url", "reg", "hta",
+    "js", "jse", "vbs", "vbe", "wsf", "wsh", "ws", "ps1", "psm1", "psd1", "jar", "appref-ms", "application", "gadget",
+    "inf", "scf", "chm", "settingcontent-ms", "library-ms", "search-ms", "xll", "iqy", "sh", "py", "pyw", "vb", "mst",
+];
+
+/// Write a file embedded in a PDF to a temp folder and open it in its default app.
+#[tauri::command]
+fn open_embedded_file(name: String, data: Vec<u8>) -> Result<(), String> {
+    let base = std::path::Path::new(&name).file_name().and_then(|n| n.to_str()).unwrap_or("attachment");
+    let safe: String = base.chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c }).collect();
+    let safe = safe.trim_end_matches(['.', ' ']).to_string();
+    let ext = safe.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    if safe.is_empty() || ext.is_empty() || RUNNABLE.contains(&ext.as_str()) {
+        return Err(format!("HDS won't open {} directly because it could run code. Save a copy instead.", base));
+    }
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let dir = std::env::temp_dir().join("HDS").join("attachments").join(stamp.to_string());
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(&safe);
+    std::fs::write(&path, data).map_err(|e| e.to_string())?;
+    tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -279,7 +304,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![startup_files, office_available, office_to_pdf, ghostscript_available, pdfa_convert, tsa_request, oauth_listen, oauth_wait, http_post_form, graph_fetch])
+        .invoke_handler(tauri::generate_handler![startup_files, office_available, office_to_pdf, ghostscript_available, pdfa_convert, tsa_request, oauth_listen, oauth_wait, http_post_form, graph_fetch, open_embedded_file])
         .run(tauri::generate_context!())
         .expect("error while running HDS");
 }

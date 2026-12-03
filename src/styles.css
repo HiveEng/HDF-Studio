@@ -811,3 +811,32 @@ body.designing .page .field { display: none; }
 .compress .cz-working { color: var(--muted); }
 .compress .cz-error { color: var(--danger); }
 .compress .cz-warn { font-size: 12.5px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--hive-yellow) 18%, transparent); border: 1px solid color-mix(in srgb, var(--hive-yellow) 55%, transparent); }
+
+/* PDF portfolio: file list shown instead of the "open in Acrobat" cover page */
+.portfolio { max-width: 1100px; margin: 20px auto 80px; padding: 0 20px; }
+.portfolio.as-notice { max-width: none; margin: 0; position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 14px; background: color-mix(in srgb, var(--hive-cyan) 12%, var(--panel)); border-bottom: 1px solid color-mix(in srgb, var(--hive-cyan) 35%, var(--border)); }
+.portfolio.as-notice > span { flex: 1; }
+.portfolio svg { color: var(--accent); flex: none; }
+.pf-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.pf-title { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pf-title b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-actions { display: flex; gap: 6px; }
+.pf-crumbs { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 13px; }
+.pf-crumbs button.link { background: none; border: none; padding: 2px 4px; color: var(--accent); cursor: pointer; }
+.pf-crumbs button.link:disabled { color: var(--text); font-weight: 600; cursor: default; }
+.pf-table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 13px; }
+.pf-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--panel-2); cursor: pointer; user-select: none; white-space: nowrap; }
+.pf-table th:hover { color: var(--text); }
+.pf-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.pf-table tbody tr:last-child td { border-bottom: none; }
+.pf-table tbody tr { cursor: default; }
+.pf-table tbody tr:hover, .pf-table tbody tr:focus { background: var(--hover); outline: none; }
+.pf-table .num { text-align: right; white-space: nowrap; }
+.pf-table td:not(.pf-name) { white-space: nowrap; }
+.pf-name { min-width: 220px; }
+.pf-cell { display: flex; align-items: center; gap: 8px; }
+.pf-cell span { overflow-wrap: anywhere; }
+.pf-folder td { font-weight: 500; cursor: pointer; }
+.pf-act { width: 1%; text-align: right; white-space: nowrap; }
+.pf-act button { padding: 3px 10px; margin-left: 4px; }
+.pf-table tbody tr:not(:hover):not(:focus-within) .pf-act button { opacity: .55; }

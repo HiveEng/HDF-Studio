@@ -38,6 +38,10 @@ export interface NavDeps {
   pickFiles(): Promise<{ name: string; data: Uint8Array }[]>;
   saveBytes(name: string, data: Uint8Array): Promise<void>;
   openUrl(url: string): void;
+  /** Open an attached PDF in a new tab. */
+  openPdf(name: string, data: Uint8Array): Promise<void>;
+  canOpenExternally(name: string): boolean;
+  openExternally(name: string, data: Uint8Array): Promise<void>;
 }
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -241,18 +245,22 @@ export function setupNav(d: NavDeps) {
       const name = h("div", "att-name", a.name);
       const meta = h("div", "att-meta", [kb(a.size), a.modified, a.description].filter(Boolean).join(" · "));
       row.append(name, meta);
-      row.ondblclick = () => void saveAtt(a.name);
+      const canOpen = a.pdf || d.canOpenExternally(a.name);
+      row.title = a.pdf ? "Double-click to open in a new tab" : canOpen ? "Double-click to open in its app" : "Double-click to save a copy";
+      row.ondblclick = () => void (canOpen ? openAtt(a) : saveAtt(a));
       row.oncontextmenu = (e) => {
         e.preventDefault();
         showMenu(e.clientX, e.clientY, [
-          { label: "Save a copy…", run: () => void saveAtt(a.name) },
-          { label: "Replace with another file…", run: () => void attach(a.name) },
+          ...(canOpen ? [{ label: a.pdf ? "Open in a new tab" : "Open in its app", run: () => void openAtt(a) }] : []),
+          { label: "Save a copy…", run: () => void saveAtt(a) },
+          { label: "Replace with another file…", run: () => void attach(a.key) },
           { sep: true },
-          { label: "Remove from PDF", danger: true, run: () => void removeAtt(a.name) },
+          { label: "Remove from PDF", danger: true, run: () => void removeAtt(a) },
         ], a.name);
       };
       const actions = h("div", "att-actions");
-      actions.append(btn("Save", "Save a copy", () => void saveAtt(a.name)), btn("✕", "Remove from PDF", () => void removeAtt(a.name)));
+      if (canOpen) actions.append(btn("Open", a.pdf ? "Open in a new tab" : "Open in its app", () => void openAtt(a)));
+      actions.append(btn("Save", "Save a copy", () => void saveAtt(a)), btn("✕", "Remove from PDF", () => void removeAtt(a)));
       row.append(actions);
       body.append(row);
     }
@@ -268,15 +276,26 @@ export function setupNav(d: NavDeps) {
     d.changed(files.length === 1 ? `Attached ${files[0].name}` : `Attached ${files.length} files`);
     await loadAttachments();
   }
-  async function saveAtt(name: string) {
+  async function openAtt(a: Attachment) {
     const doc = d.doc();
-    if (doc) await d.saveBytes(name, await d.engine.getAttachment(doc.info.id, name));
+    if (!doc) return;
+    try {
+      const data = await d.engine.getAttachment(doc.info.id, a.key);
+      if (a.pdf) await d.openPdf(a.name, data);
+      else (await d.openExternally(a.name, data), d.status(`Opened ${a.name}`));
+    } catch (e) {
+      d.status(`Could not open ${a.name}: ${(e as Error).message}`);
+    }
   }
-  async function removeAtt(name: string) {
+  async function saveAtt(a: Attachment) {
     const doc = d.doc();
-    if (!doc || !(await confirmDialog(`Remove ${name} from this PDF?`, "Remove"))) return;
-    await d.engine.deleteAttachment(doc.info.id, name);
-    d.changed(`Removed ${name}`);
+    if (doc) await d.saveBytes(a.name, await d.engine.getAttachment(doc.info.id, a.key));
+  }
+  async function removeAtt(a: Attachment) {
+    const doc = d.doc();
+    if (!doc || !(await confirmDialog(`Remove ${a.name} from this PDF?`, "Remove"))) return;
+    await d.engine.deleteAttachment(doc.info.id, a.key);
+    d.changed(`Removed ${a.name}`);
     await loadAttachments();
   }
 
