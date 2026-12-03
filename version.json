@@ -1,0 +1,5 @@
+{
+  "//": "Release version is <major>.<minor>.<patch>. CI sets patch = 1 + (build run number - firstRun), so the first build after a change here is <major>.<minor>.1 and each later build counts up. To start a new line (say 1.2.1), change base to \"1.2\" and firstRun to the next run number.",
+  "base": "1.1",
+  "firstRun": 44
+}
