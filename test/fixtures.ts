@@ -134,3 +134,73 @@ export function makeShadedTablePdf(): Uint8Array {
   doc.insertPage(-1, doc.addPage([0, 0, 612, 792], 0, { Font: { F1: font } }, ops.join("\n")));
   return new Uint8Array(doc.saveToBuffer("compress").asUint8Array());
 }
+
+/**
+ * A PDF portfolio like Outlook's "Save as PDF" of an email: an "open in Acrobat" cover page, a /Collection
+ * with From/Received columns, a sub-folder, two email PDFs and a spreadsheet attachment.
+ */
+export function makePortfolioPdf(): Uint8Array {
+  const doc = new mupdf.PDFDocument();
+  const font = doc.addSimpleFont(new mupdf.Font("Helvetica"));
+  const cover = "BT /F1 18 Tf 72 500 Td (For the best experience, open this PDF portfolio in Acrobat X or later.) Tj ET";
+  doc.insertPage(-1, doc.addPage([0, 0, 612, 792], 0, { Font: { F1: font } }, cover));
+  const add = (key: string, name: string, data: Uint8Array, ci: Record<string, string>, desc = "") => {
+    const params = doc.newDictionary();
+    params.put("Size", doc.newInteger(data.length));
+    params.put("ModDate", doc.newString("D:20260514093000-04'00'"));
+    const sd = doc.newDictionary();
+    sd.put("Type", doc.newName("EmbeddedFile"));
+    sd.put("Params", params);
+    if (name.endsWith(".pdf")) sd.put("Subtype", doc.newName("application/pdf"));
+    const ef = doc.newDictionary();
+    ef.put("F", doc.addStream(data, sd));
+    const spec = doc.newDictionary();
+    spec.put("Type", doc.newName("Filespec"));
+    spec.put("F", doc.newString(name));
+    spec.put("UF", doc.newString(name));
+    spec.put("EF", ef);
+    if (desc) spec.put("Desc", doc.newString(desc));
+    const cid = doc.newDictionary();
+    for (const [k, v] of Object.entries(ci)) cid.put(k, doc.newString(v));
+    spec.put("CI", cid);
+    doc.insertEmbeddedFile(key, doc.addObject(spec));
+  };
+  add("<1>0001 Open Records Request.pdf", "0001 Open Records Request.pdf", makeSamplePdf(2, "Open records request"), { From: "City Clerk", Received: "D:20260512141500" }, "Email");
+  add("<1>0002 RE Open Records Request.pdf", "0002 RE Open Records Request.pdf", makeSamplePdf(1, "Reply"), { From: "Sean O'Brien", Received: "D:20260513091000" }, "Email");
+  add("<2>Fee schedule.csv", "Fee schedule.csv", new TextEncoder().encode("item,fee\ncopies,0.25\n"), { From: "City Clerk", Received: "D:20260512141500" }, "Attachment");
+  const field = (name: string, sub: string, o: number) => {
+    const f = doc.newDictionary();
+    f.put("Type", doc.newName("CollectionField"));
+    f.put("Subtype", doc.newName(sub));
+    f.put("N", doc.newString(name));
+    f.put("O", doc.newInteger(o));
+    return f;
+  };
+  const schema = doc.newDictionary();
+  schema.put("Type", doc.newName("CollectionSchema"));
+  schema.put("File", field("Name", "F", 0));
+  schema.put("From", field("From", "S", 1));
+  schema.put("Received", field("Received", "D", 2));
+  schema.put("Size", field("Size", "Size", 3));
+  const rootF = doc.addObject(doc.newDictionary());
+  rootF.put("Type", doc.newName("Folder"));
+  rootF.put("ID", doc.newInteger(1));
+  rootF.put("Name", doc.newString("Fw_ City Open Records Request"));
+  const sub = doc.addObject(doc.newDictionary());
+  sub.put("Type", doc.newName("Folder"));
+  sub.put("ID", doc.newInteger(2));
+  sub.put("Name", doc.newString("Attachments"));
+  sub.put("Parent", rootF);
+  rootF.put("Child", sub);
+  const sort = doc.newDictionary();
+  sort.put("S", doc.newName("Received"));
+  sort.put("A", doc.newBoolean(true));
+  const coll = doc.newDictionary();
+  coll.put("Type", doc.newName("Collection"));
+  coll.put("Schema", schema);
+  coll.put("View", doc.newName("D"));
+  coll.put("Folders", rootF);
+  coll.put("Sort", sort);
+  doc.getTrailer().get("Root").put("Collection", coll);
+  return new Uint8Array(doc.saveToBuffer("compress").asUint8Array());
+}

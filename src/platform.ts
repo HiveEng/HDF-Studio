@@ -116,6 +116,17 @@ export async function openExternal(url: string) {
   } else window.open(url, "_blank", "noopener");
 }
 
+/** Files that run code when opened: never launched from a PDF, only saved. Mirrors RUNNABLE in src-tauri/src/lib.rs. */
+const RUNNABLE = /\.(exe|com|bat|cmd|pif|scr|msi|msp|msc|cpl|dll|sys|lnk|url|reg|hta|js|jse|vbs|vbe|wsf|wsh|ws|ps1|psm1|psd1|jar|appref-ms|application|gadget|inf|scf|chm|settingcontent-ms|library-ms|search-ms|xll|iqy|sh|py|pyw|vb|mst)$/i;
+export const canOpenExternally = (name: string) => isTauri && /\.[^.\\/]+$/.test(name) && !RUNNABLE.test(name.trim().replace(/[. ]+$/, ""));
+
+/** Open a file embedded in a PDF in its default app (desktop only), via a temp copy. */
+export async function openEmbeddedFile(name: string, data: Uint8Array): Promise<void> {
+  if (!canOpenExternally(name)) throw new Error(`${name} can't be opened from here. Save a copy instead.`);
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("open_embedded_file", { name, data: Array.from(data) });
+}
+
 // ---------- Microsoft sign-in helpers (desktop app only) ----------
 async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri) throw new Error("Microsoft sign-in needs the HDS desktop app");

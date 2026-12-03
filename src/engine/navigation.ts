@@ -1,5 +1,6 @@
 // Document navigation and extras: editable bookmarks, page links, attached files and layers.
 import * as mupdf from "mupdf";
+import { readAttachments } from "./portfolio";
 
 // ---------- Bookmarks ----------
 
@@ -133,28 +134,21 @@ export function deleteLink(doc: mupdf.PDFDocument, pageIndex: number, index: num
 
 // ---------- Attachments ----------
 
-export interface Attachment { name: string; size: number | null; modified: string | null; description: string }
+export interface Attachment {
+  /** Key in the EmbeddedFiles name tree: pass this to getAttachment/deleteAttachment. */
+  key: string;
+  /** File name to show and save as (portfolio keys can be "<1>file.pdf" or an id). */
+  name: string;
+  size: number | null;
+  modified: string | null;
+  description: string;
+  pdf: boolean;
+}
 
 export function listAttachments(doc: mupdf.PDFDocument): Attachment[] {
-  const files = doc.getEmbeddedFiles();
-  return Object.entries(files).map(([name, spec]) => {
-    const ef = spec.get("EF").get("F");
-    const params = ef.get("Params");
-    const size = params.get("Size");
-    const mod = params.get("ModDate");
-    const desc = spec.get("Desc");
-    let modified: string | null = null;
-    if (mod.isString()) {
-      const m = /D:(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?/.exec(mod.asString());
-      if (m) modified = `${m[1]}-${m[2]}-${m[3]}${m[4] ? ` ${m[4]}:${m[5] ?? "00"}` : ""}`;
-    }
-    let bytes: number | null = size.isNumber() ? size.asNumber() : null;
-    if (bytes === null && ef.isStream()) {
-      const len = ef.get("DL");
-      if (len.isNumber()) bytes = len.asNumber();
-    }
-    return { name, size: bytes, modified, description: desc.isString() ? desc.asString() : "" };
-  }).sort((a, b) => a.name.localeCompare(b.name));
+  return readAttachments(doc)
+    .map(({ key, name, size, modified, description, pdf }) => ({ key, name, size, modified, description, pdf }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const MIME: Record<string, string> = { pdf: "application/pdf", txt: "text/plain", csv: "text/csv", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword", dwg: "image/vnd.dwg", dxf: "image/vnd.dxf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", zip: "application/zip", xml: "application/xml", json: "application/json" };
@@ -180,8 +174,10 @@ export function addAttachment(doc: mupdf.PDFDocument, name: string, data: Uint8A
   ef.put("UF", stream);
   const spec = doc.newDictionary();
   spec.put("Type", doc.newName("Filespec"));
-  spec.put("F", doc.newString(name));
-  spec.put("UF", doc.newString(name));
+  // A portfolio key can carry a folder prefix ("<2>plan.pdf"); the file name doesn't.
+  const fileName = name.replace(/^<\d+>/, "");
+  spec.put("F", doc.newString(fileName));
+  spec.put("UF", doc.newString(fileName));
   spec.put("EF", ef);
   if (description) spec.put("Desc", doc.newString(description));
   doc.insertEmbeddedFile(name, doc.addObject(spec));

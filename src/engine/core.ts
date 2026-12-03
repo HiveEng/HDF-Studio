@@ -1,5 +1,6 @@
 // Engine core: thin, UI-agnostic wrapper over MuPDF (mupdf.js, AGPL-3.0).
 // Runs in a Web Worker in the app and directly in Node for the CLI and tests.
+import { readPortfolio, type Portfolio } from "./portfolio";
 import * as scale from "./scale";
 import * as overlay from "./overlay";
 import * as nav from "./navigation";
@@ -1024,6 +1025,11 @@ export class Engine {
   }
   deleteAttachment(id: number, name: string): void {
     this.op(id, "Remove attachment", () => nav.deleteAttachment(this.pdf(id), name));
+  }
+  /** Collection (PDF portfolio) contents, or null for an ordinary PDF. */
+  portfolio(id: number): Portfolio | null {
+    const doc = this.get(id).asPDF();
+    return doc ? readPortfolio(doc) : null;
   }
   layers(id: number): nav.Layer[] {
     return nav.listLayers(this.pdf(id));

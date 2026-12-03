@@ -1,6 +1,6 @@
 import { createEngine } from "./engine/client";
 import type { DocInfo, SearchHit } from "./engine/core";
-import { pickFiles, filesFromList, saveFile, saveMany, saveText, saveBytes, baseName, isTauri, tsaRequest, openExternal, graphFetch, type OpenedFile } from "./platform";
+import { pickFiles, filesFromList, saveFile, saveMany, saveText, saveBytes, baseName, isTauri, tsaRequest, openExternal, graphFetch, canOpenExternally, openEmbeddedFile, type OpenedFile } from "./platform";
 import { TSA_SERVERS } from "./engine/tsa-servers";
 import { OCR_LANGUAGES, BUNDLED_LANGS, langSource } from "./ocr/languages";
 import { setupAnnotate, type Tool } from "./ui/annotate";
@@ -11,6 +11,7 @@ import { setupSpell } from "./ui/spell";
 import { setupSignIn } from "./ui/signin";
 import { openSettings } from "./ui/settings";
 import { setupNav } from "./ui/navpanels";
+import { setupPortfolio } from "./ui/portfolio";
 import { showMenu, type MenuItem } from "./ui/contextmenu";
 import type { AnnotInfo } from "./engine/annotations";
 import { setupRibbon, icon, taskOf } from "./ui/ribbon";
@@ -174,6 +175,7 @@ function buildView() {
   document.body.classList.toggle("nodoc", !active);
   if (!active) renderRecent();
   renderTabs();
+  void portfolioUI?.render(active ? { id: active.info.id, name: active.name } : null);
   if (!active) {
     $("#pageCount").textContent = "/ 0";
     pageInput.value = "";
@@ -442,6 +444,7 @@ function switchTab(t: Tab) {
 async function closeTab(t: Tab) {
   if (t.dirty && !(await confirmDialog(`Close ${t.name} without saving?`, "Close without saving"))) return;
   await engine.close(t.info.id);
+  portfolioUI.forget(t.info.id);
   const i = tabs.indexOf(t);
   tabs.splice(i, 1);
   if (active === t) active = tabs[Math.min(i, tabs.length - 1)] ?? null;
@@ -1565,6 +1568,7 @@ navUI = setupNav({
     if (!active) return;
     active.dirty = true;
     renderTabs();
+    void portfolioUI.render({ id: active.info.id, name: active.name });
     status(`${label}. Ctrl+Z to undo.`);
   },
   status,
@@ -1573,6 +1577,24 @@ navUI = setupNav({
   pickFiles: async () => await pickFiles(true, []),
   saveBytes: async (name, data) => void (await saveBytes(name, data)),
   openUrl: (url) => void openExternal(url),
+  openPdf: (name, data) => openFiles([{ name, path: null, data }]),
+  canOpenExternally,
+  openExternally: openEmbeddedFile,
+});
+
+// ---------- PDF portfolios ----------
+// eslint-disable-next-line prefer-const
+let portfolioUI: ReturnType<typeof setupPortfolio>;
+portfolioUI = setupPortfolio({
+  engine,
+  host: viewer,
+  pagesEl,
+  openPdf: (name, data) => openFiles([{ name, path: null, data }]),
+  canOpenExternally,
+  openExternally: openEmbeddedFile,
+  saveBytes: async (name, data) => void (await saveBytes(name, data)),
+  saveMany: async (files) => void (await saveMany(files)),
+  status,
 });
 
 // ---------- Find and replace, spelling ----------
