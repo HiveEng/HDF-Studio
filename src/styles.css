@@ -427,6 +427,8 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .switch input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
 #status { gap: 12px; }
 #status #statusText { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+#appVersion { margin-left: auto; flex: none; opacity: .8; font-variant-numeric: tabular-nums; }
+#appVersion:empty { display: none; }
 #watchPill { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 11px; cursor: pointer; border: 0; height: 18px; }
 #watchPill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--hive-lime); box-shadow: 0 0 0 2px color-mix(in srgb, var(--hive-lime) 35%, transparent); }
 .modal.check { width: min(680px, 94vw); max-height: 88vh; }

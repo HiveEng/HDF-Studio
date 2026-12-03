@@ -1524,6 +1524,16 @@ function refreshPage(i: number) {
   }
 }
 setupMiddlePan(viewer);
+// The installed version, bottom right of the status bar.
+void (async () => {
+  const v = $("#appVersion");
+  try {
+    const { getVersion } = await import("@tauri-apps/api/app");
+    v.textContent = `v${await getVersion()}`;
+  } catch {
+    v.textContent = "browser preview";
+  }
+})();
 const annot = setupAnnotate({
   engine,
   exportList: () => void exportMarkupList(),
