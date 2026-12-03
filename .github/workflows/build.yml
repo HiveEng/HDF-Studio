@@ -40,7 +40,8 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      # Every build gets its own version (0.1.<run number>) so installed copies can tell it's newer.
+      # Every build gets its own version (<base>.<patch> from version.json, patch counting up with each run)
+      # so installed copies can tell it's newer.
       # With the signing key secret set, the build also makes signed update packages.
       - name: Set version and updater signing
         shell: bash
@@ -49,7 +50,11 @@ jobs:
         run: |
           node -e '
             const fs = require("fs"), p = "src-tauri/tauri.conf.json", c = JSON.parse(fs.readFileSync(p, "utf8"));
-            c.version = "0.1." + process.env.GITHUB_RUN_NUMBER;
+            const v = JSON.parse(fs.readFileSync("version.json", "utf8"));
+            const patch = Number(process.env.GITHUB_RUN_NUMBER) - v.firstRun + 1;
+            if (!(patch >= 1)) throw new Error("run number is before version.json firstRun");
+            c.version = v.base + "." + patch;
+            fs.appendFileSync(process.env.GITHUB_ENV, "APP_VERSION=" + c.version + "\n");
             c.bundle.createUpdaterArtifacts = process.env.HAS_KEY === "true";
             fs.writeFileSync(p, JSON.stringify(c, null, 2));
             console.log("version", c.version, "updater artifacts", c.bundle.createUpdaterArtifacts);'
@@ -93,7 +98,7 @@ jobs:
           # GitHub's release API sometimes answers 500 right after a delete; retry a few times.
           for i in 1 2 3 4 5; do
             gh release view latest >/dev/null 2>&1 || gh release create latest --prerelease --target "$GITHUB_SHA" \
-              --title "Latest build 0.1.${GITHUB_RUN_NUMBER} ($(date -u +%Y-%m-%d) ${GITHUB_SHA::7})" \
+              --title "Latest build ${APP_VERSION} ($(date -u +%Y-%m-%d) ${GITHUB_SHA::7})" \
               --notes "Built automatically from main at ${GITHUB_SHA::7}. Download HDS-Setup.exe to install HDS (Hive Document Studio) for your Windows account (no admin rights needed), or HDS.msi for IT deployment. The installer isn't code-signed yet: if Windows shows 'Windows protected your PC', choose More info, then Run anyway." \
               && gh release upload latest out/* --clobber && exit 0
             sleep $((i * 10))

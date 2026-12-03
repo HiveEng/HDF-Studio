@@ -32,6 +32,7 @@ import { printPages } from "./ui/print";
 import { showPrintDialog } from "./ui/printpreview";
 import { checkForUpdates } from "./ui/update";
 import { setupHelp } from "./ui/help";
+import { setupMiddlePan } from "./ui/middlepan";
 import { setupOrganize } from "./ui/organize";
 import { ribbonTable, shortcutTable, genText } from "./ui/helpgen";
 import type { WatchFs } from "./automation/watch";
@@ -1522,6 +1523,17 @@ function refreshPage(i: number) {
     }
   }
 }
+setupMiddlePan(viewer);
+// The installed version, bottom right of the status bar.
+void (async () => {
+  const v = $("#appVersion");
+  try {
+    const { getVersion } = await import("@tauri-apps/api/app");
+    v.textContent = `v${await getVersion()}`;
+  } catch {
+    v.textContent = "browser preview";
+  }
+})();
 const annot = setupAnnotate({
   engine,
   exportList: () => void exportMarkupList(),

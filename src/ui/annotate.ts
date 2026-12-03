@@ -260,8 +260,8 @@ export function setupAnnotate(d: AnnotateDeps) {
   }
 
   d.pagesEl.addEventListener("pointerdown", async (e) => {
-    // Middle button, or Space held, pans with the Hand tool.
-    if (tool === "hand" && (e.button === 1 || (e.button === 0 && spaceDown))) {
+    // Space held pans with the Hand tool (the middle button pans in every tool, see middlepan.ts).
+    if (tool === "hand" && e.button === 0 && spaceDown) {
       e.preventDefault();
       drag = { el: d.pagesEl, index: 0, start: [0, 0], last: [0, 0], points: [], busy: false, pending: false, scroll: [e.clientX, e.clientY, d.viewer.scrollLeft, d.viewer.scrollTop] };
       d.viewer.classList.add("panning");

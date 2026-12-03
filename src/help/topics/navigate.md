@@ -30,7 +30,7 @@ On a touchpad, pinch to zoom.
 
 You can pan with any tool, so you never lose your place mid-markup:
 
-- **Middle mouse button:** press and drag.
+- **Middle mouse button:** press and hold the wheel, then move the mouse. The page follows the mouse like paper on a desk, in any tool and at any zoom, and your tool and selection stay as they were.
 - **Space bar:** hold [[Space]] and drag with the left button (Hand tool).
 - **Mouse wheel:** scrolls up and down; [[Shift]] and the wheel scrolls sideways.
 - **Hand tool** ([[V]]): drag on a part of the page with no markup. Note that with the Hand tool, a drag on empty space draws a selection window instead; see [Selecting markups](#selecting).
