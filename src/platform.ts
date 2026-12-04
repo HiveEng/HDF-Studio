@@ -32,6 +32,13 @@ export async function filesFromList(list: FileList | null): Promise<OpenedFile[]
   return Promise.all(Array.from(list ?? []).map(async (f) => ({ name: f.name, path: null, data: new Uint8Array(await f.arrayBuffer()) })));
 }
 
+/** Ask where to save a PDF (Tauri). In a browser there is no path to pick: returns null and the save downloads. */
+export async function pickSavePath(suggestedName: string): Promise<string | null> {
+  if (!isTauri) return null;
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  return (await save({ defaultPath: suggestedName, filters: [{ name: "PDF", extensions: ["pdf"] }] })) ?? null;
+}
+
 /** Save bytes. With a known path in Tauri, writes in place unless saveAs is set. Returns the path used. */
 export async function saveFile(data: Uint8Array, suggestedName: string, path: string | null, saveAs: boolean): Promise<string | null> {
   if (isTauri) {

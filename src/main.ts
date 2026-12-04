@@ -1,6 +1,6 @@
 import { createEngine } from "./engine/client";
 import type { DocInfo, SearchHit } from "./engine/core";
-import { pickFiles, filesFromList, saveFile, saveMany, saveText, saveBytes, baseName, isTauri, tsaRequest, openExternal, graphFetch, canOpenExternally, openEmbeddedFile, type OpenedFile } from "./platform";
+import { pickFiles, filesFromList, saveFile, pickSavePath, saveMany, saveText, saveBytes, baseName, isTauri, tsaRequest, openExternal, graphFetch, canOpenExternally, openEmbeddedFile, type OpenedFile } from "./platform";
 import { TSA_SERVERS } from "./engine/tsa-servers";
 import { OCR_LANGUAGES, BUNDLED_LANGS, langSource } from "./ocr/languages";
 import { setupAnnotate, type Tool } from "./ui/annotate";
@@ -422,7 +422,8 @@ async function openFiles(files: OpenedFile[]) {
         }
         info = (await engine.unlock(info.id, pw)) ?? info;
       }
-      addTab(info, f.name, f.path);
+      // Only a PDF is saved back in place; an opened picture, XPS or EPUB is saved as a new PDF.
+      addTab(info, f.name, f.path && /\.pdf$/i.test(f.path) ? f.path : null);
       if (f.path) remember(f.path);
       status(`${f.name}: ${info.pageCount} page${info.pageCount === 1 ? "" : "s"}`);
     } catch (e) {
@@ -565,21 +566,47 @@ async function saveToCloud(t: Tab, saveAs: boolean): Promise<boolean> {
   }
 }
 
+/** File name to offer in a Save dialog: always a .pdf, since that is what Save writes. */
+function pdfName(name: string) {
+  return /\.pdf$/i.test(name) ? name : `${name.replace(/\.[^.\\/]+$/, "")}.pdf`;
+}
+let saving = false;
 async function save(saveAs: boolean) {
-  if (!active) return;
+  if (!active || saving) return;
   const t = active;
   if (t.cloud && !saveAs) return void (await saveToCloud(t, false));
-  const bytes = await saveBytesOf(t);
-  const p = await saveFile(bytes, t.name, t.path, saveAs);
-  if (p) {
-    t.path = p;
-    t.name = baseName(p);
-    t.cloud = undefined;
-    remember(p);
+  saving = true;
+  try {
+    // Ask where first, so the Save as dialog opens at once; the document is written after.
+    const inPlace = !saveAs && t.path && /\.pdf$/i.test(t.path) ? t.path : null;
+    const target = inPlace ?? (await pickSavePath(pdfName(t.name)));
+    if (isTauri && !target) return status("Save cancelled");
+    const shown = target ? baseName(target) : pdfName(t.name);
+    status(`Saving ${shown}…`);
+    const started = performance.now();
+    const bytes = await saveBytesOf(t);
+    const p = await saveFile(bytes, pdfName(t.name), target, false);
+    if (p) {
+      t.path = p;
+      t.name = baseName(p);
+      t.cloud = undefined;
+      remember(p);
+    }
+    t.dirty = false;
+    renderTabs();
+    const secs = (performance.now() - started) / 1000;
+    status(`Saved ${p ?? shown}${secs >= 2 ? ` (${secs.toFixed(1)} s)` : ""}`);
+  } catch (e) {
+    const msg = (e as Error)?.message ?? String(e);
+    status(`Could not save ${t.name}: ${msg}`);
+    // Never fail quietly: say why, and offer another place (the file may be read-only or open in another app).
+    if (await confirmDialog(`Could not save ${t.name}: ${msg}. Your changes are still open here. Save a copy somewhere else?`, "Save as…")) {
+      saving = false;
+      return await save(true);
+    }
+  } finally {
+    saving = false;
   }
-  t.dirty = false;
-  renderTabs();
-  status(`Saved ${t.name}`);
 }
 
 // Drag & drop
