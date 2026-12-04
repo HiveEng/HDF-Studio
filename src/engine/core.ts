@@ -214,8 +214,8 @@ export class Engine {
     if (changed) {
       this.pushCheckpoint(id, this.segmentStart.get(id) ?? raw, "undo");
       this.checkpoints.redo.delete(id);
+      this.swapIn(id, raw);
     }
-    this.swapIn(id, raw);
     if (incremental || options === "") return raw;
     const tmp = this.reopen(id, raw);
     try {
@@ -836,8 +836,13 @@ export class Engine {
 
   hasSignatures(id: number): boolean {
     const o = this.originals.get(id);
-    return !!o && /\/ByteRange\s*\[/.test(new TextDecoder("latin1").decode(o));
+    if (!o) return false;
+    // Asked on every save: scan the bytes once per opened file, without decoding them into a string.
+    let found = this.signedCache.get(o);
+    if (found === undefined) this.signedCache.set(o, (found = hasByteRange(o)));
+    return found;
   }
+  private signedCache = new WeakMap<Uint8Array, boolean>();
 
   verifySignatures(id: number): digisign.SignatureCheck[] {
     const o = this.originals.get(id);
@@ -1282,4 +1287,18 @@ export function rgbToRgba(rgb: Uint8ClampedArray | Uint8Array): Uint8ClampedArra
     out[j + 3] = 255;
   }
   return out;
+}
+
+/** True if the file contains "/ByteRange" followed by "[" (a signature dictionary), scanning bytes directly. */
+export function hasByteRange(b: Uint8Array): boolean {
+  const key = [0x2f, 0x42, 0x79, 0x74, 0x65, 0x52, 0x61, 0x6e, 0x67, 0x65]; // "/ByteRange"
+  for (let i = b.indexOf(0x2f); i >= 0 && i + key.length < b.length; i = b.indexOf(0x2f, i + 1)) {
+    let k = 1;
+    while (k < key.length && b[i + k] === key[k]) k++;
+    if (k < key.length) continue;
+    let j = i + k;
+    while (j < b.length && (b[j] === 0x20 || b[j] === 0x0a || b[j] === 0x0d || b[j] === 0x09 || b[j] === 0x0c || b[j] === 0x00)) j++;
+    if (b[j] === 0x5b) return true;
+  }
+  return false;
 }

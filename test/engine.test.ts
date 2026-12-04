@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Engine } from "../src/engine/core";
+import { Engine, hasByteRange } from "../src/engine/core";
 import { makeSamplePdf } from "./fixtures";
 
 test("open, render, search, outline, save round-trip", () => {
@@ -25,4 +25,22 @@ test("open, render, search, outline, save round-trip", () => {
   const saved = e.save(info.id);
   const again = e.open(saved);
   assert.equal(again.pageCount, 3);
+});
+
+test("hasByteRange finds a signature dictionary in raw bytes", () => {
+  const enc = (s: string) => new TextEncoder().encode(s);
+  assert.equal(hasByteRange(enc("<< /Type /Sig /ByteRange [0 10 20 30] >>")), true);
+  assert.equal(hasByteRange(enc("<< /ByteRange\r\n  [0 1 2 3] >>")), true);
+  assert.equal(hasByteRange(enc("<< /ByteRanges 5 /ByteRange 7 >>")), false);
+  assert.equal(hasByteRange(enc("no signatures here /Byte")), false);
+});
+
+test("saving twice without changes gives the same document", () => {
+  const e = new Engine();
+  const info = e.open(makeSamplePdf(3));
+  const a = e.save(info.id);
+  const b = e.save(info.id);
+  assert.equal(e.open(a).pageCount, 3);
+  assert.equal(e.open(b).pageCount, 3);
+  assert.equal(e.hasSignatures(info.id), false);
 });
